@@ -65,3 +65,16 @@ Notes:
 - **Hidden information**: effects are open to both players from the start. Intel only changes what the app shows, since hands are already readable outside the app (see the known limit in [specs.md](specs.md#hidden-information)).
 - **Bot**: must value formations under each flag's effect, and value claiming Command, Linked pair, Intel and Supply flags.
 - **Open questions**: how many flags get an effect; which effects can appear together; whether Intel's card stays visible after it is played; whether Supply needs a hand limit.
+
+## Campaign
+
+*Adapted from WWII TCG's single-player campaign.*
+
+A series of missions against the bot, played in order, each unlocked by winning the one before. Every mission is an ordinary game that starts from a set position instead of a fresh deal.
+
+- **Why**: a reason to keep playing alone, and a gentle way to learn the rules.
+- **Mission setup**: some cards already placed at some flags, some flags already claimed, a fixed hand or a handicap such as fewer cards in hand. Cards placed by the mission are taken out of the deck before dealing.
+- **Rules of play**: unchanged. Claiming, winning and the bot work as in any game.
+- **Claiming**: unchanged. Placed cards are on the table, so proofs treat them like any played card.
+- **Bot**: unchanged at first; later missions may need a stronger bot to stay interesting.
+- **Open questions**: the missions themselves; where progress is kept (on the device, like the callsign, or with the player's account); whether missions can be replayed once won.
