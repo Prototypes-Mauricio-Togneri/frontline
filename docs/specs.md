@@ -58,7 +58,9 @@ On their turn, the active player:
 2. **Claims** flags. The app claims automatically every flag the player can prove they have won (see [Claiming a flag](#claiming-a-flag)).
 3. **Draws** one card from the deck, if any are left. Once the deck is empty, nobody draws and play goes on.
 
-**Passing**: a player who cannot play, because they have no cards in hand or no empty slot at any unclaimed flag, passes. Step 2 still happens, then the turn goes to the opponent.
+**Passing**: a player who can play must play. A player who cannot play, because they have no cards in hand or no empty slot at any unclaimed flag, passes. Step 2 still happens, then the turn goes to the opponent.
+
+A played card stays where it is for the rest of the game. *Some Battle Line tactics cards move or remove played cards; this holds until tactics cards are added.*
 
 The order in which cards were played at a flag does not affect their strength. It only decides ties (see below).
 
@@ -122,4 +124,5 @@ Claiming and drawing work for the bot exactly as for a human.
 Not in the first version. This section records Battle Line's rules so they can be added later. In Battle Line tactics cards form a second, separate deck, and a player may draw from either deck.
 
 - **Limits**: a player may never have played more tactics cards than the opponent plus one.
+- **Claiming**: tactics cards still in a hand or in the deck are ignored when proving a claim.
 - **Advanced rule** flags may be claimed only at the start of a player's turn.
