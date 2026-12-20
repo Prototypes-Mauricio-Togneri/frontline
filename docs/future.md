@@ -22,8 +22,9 @@ A match becomes a series of games, for example best of 3, instead of one game. T
 
 - **Why**: more replay value, and one unlucky deal no longer decides the match.
 - **Rules of play**: unchanged. Each game is set up and played exactly as now.
-- **Bot**: unchanged.
-- **Open questions**: best of 3 or a points total (e.g. flags held per game); who starts each later game (the loser, or alternating seats).
+- **Bot**: unchanged, unless withdrawing is added (below).
+- **Withdraw** (*adapted from Air, Land & Sea*): a player may concede the current game early. The opponent wins it but scores fewer points the more cards the conceding player still holds, so a lost game can be cut short at a smaller cost. This works only with a points total, not best of 3, and the bot would need a rule for when to withdraw.
+- **Open questions**: best of 3 or a points total (e.g. flags held per game), where withdrawing favours a points total; the points table for a withdrawal; who starts each later game (the loser, or alternating seats).
 
 ## Discard when stuck
 
