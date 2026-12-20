@@ -73,7 +73,7 @@ The three cards on one player's side of a flag form a formation. From strongest 
 | Wedge | Same country, consecutive values | USA 4, 5, 6 |
 | Phalanx | Same value | Tank (6) from three countries |
 | Battalion | Same country | China 2, 7, 9 |
-| Skirmish Line | Consecutive values, mixed countries | UK 3, France 4, USA 5 |
+| Skirmish | Consecutive values, mixed countries | UK 3, France 4, USA 5 |
 | Host | Anything else | Russia 10, UK 2, China 7 |
 
 - "Consecutive" does not wrap: 9, 10, 1 is not consecutive.
