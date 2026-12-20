@@ -12,6 +12,13 @@ Frontline is a two-player card game with the rules of Reiner Knizia's *Battle Li
 
 The first version supports phones held upright as well as desktop.
 
+- **Playing a card**: the player taps a card in their hand, then an objective. The card goes into the next empty slot on their side there; the player picks the objective, not the slot. The move is final on the second tap.
+- **Hand order**: the hand is sorted by country, in the order of the country table, then by value, and stays sorted after each draw.
+- **Board**: on a phone the 9 objectives are stacked, A at the top, with the opponent's side on the left and the player's on the right. On desktop they stand side by side, A on the left, with the opponent's side above and the player's below. The opponent's name and hand size are above the board; the turn status, deck size and turn number, a line saying what the last move did, and the player's hand are below it. *Chosen in the [board layout preview](https://claude.ai/artifact/BM1fVLqh5v183KMg4kUkvp), option C.*
+- **Last move**: the opponent's last card is outlined. A claimed objective takes the claimer's colour and shifts toward their side. The message line names the card played and any objective taken, and says so when the app passed a player's turn.
+- **End screen**: the final board stays in view, with the winner, how they won (breakthrough or envelopment, naming the objectives), Rematch and Back to lobby.
+- **Formation names**: the app never shows them; they are only used in this document.
+
 ## Components
 
 ### Unit cards
@@ -53,7 +60,7 @@ A card is named by country and unit, e.g. "UK Tank (6)".
 ## Setup
 
 1. Place the 9 objectives, all unclaimed.
-2. Shuffle the 60 unit cards and deal 7 to each player.
+2. Shuffle the 60 unit cards and deal 7 to each player. The creator's app does this when it creates the match, against a human as against the bot, so a match waiting for its second player already holds the deal.
 3. The rest form a face-down deck.
 4. The match creator (Seat 1) plays first. *Battle Line has the non-dealer start; Frontline has no dealer.*
 
@@ -129,7 +136,8 @@ The bot plays a legal move with a simple strategy, not search. It decides with w
   2. A card that completes a formation, then one added to a side that already has cards, then one that starts an empty side.
   3. A higher value.
   4. An objective next to one the bot holds, then the one closest to the middle (objective E).
-- **No good play**: it plays its lowest card on a lost objective with an empty slot; if there is none, on the objective where its side's best possible formation is the weakest, breaking ties as in step 4.
+  5. A card of the country that comes first in the country table.
+- **No good play**: it plays its lowest card (between equal values, the country that comes first in the country table) on a lost objective with an empty slot; if there is none, on the objective where its side's best possible formation is the weakest, breaking ties as in step 4.
 - It passes only when it has no legal play.
 
 Claiming and drawing work for the bot exactly as for a human.
