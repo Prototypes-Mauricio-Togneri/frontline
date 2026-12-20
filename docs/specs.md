@@ -12,11 +12,11 @@ Frontline is a two-player card game with the rules of Reiner Knizia's *Battle Li
 
 The first version supports phones held upright as well as desktop.
 
-- **Playing a card**: the player taps a card in their hand, then an objective. The card goes into the next empty slot on their side there; the player picks the objective, not the slot. The move is final on the second tap.
+- **Playing a card**: the player taps a card in their hand, then an objective. The card goes into the next empty slot on their side there; the player picks the objective, not the slot. The move is final on the second tap. A card can be selected at any time, but objectives respond only on the player's turn. Tapping the selected card again deselects it. An objective that is claimed, or has no empty slot on the player's side, does not respond.
 - **Hand order**: the hand is sorted by country, in the order of the country table, then by value, and stays sorted after each draw.
 - **Board**: on a phone the 9 objectives are stacked, A at the top, with the opponent's side on the left and the player's on the right. On desktop they stand side by side, A on the left, with the opponent's side above and the player's below. The opponent's name and hand size are above the board; the turn status, deck size and turn number, a line saying what the last move did, and the player's hand are below it. *Chosen in the [board layout preview](https://claude.ai/artifact/BM1fVLqh5v183KMg4kUkvp), option C.*
-- **Last move**: the opponent's last card is outlined. A claimed objective takes the claimer's colour and shifts toward their side. The message line names the card played and any objective taken, and says so when the app passed a player's turn.
-- **End screen**: the final board stays in view, with the winner, how they won (breakthrough or envelopment, naming the objectives), Rematch and Back to lobby.
+- **Last move**: the opponent's last card is outlined; after a pass, nothing is. A claimed objective shows the claimer's callsign, shortened with an ellipsis when it does not fit, and shifts toward their side. The message line names the card played and any objective taken, and says so when the app passed a player's turn.
+- **End screen**: the final board stays in view, with the winner, how they won (breakthrough or envelopment, naming the objectives) and Back to lobby. There is no rematch.
 - **Formation names**: the app never shows them; they are only used in this document.
 
 ## Components
@@ -51,7 +51,7 @@ Countries take the place of Battle Line's six colours. Each has a code, a colour
 
 A card is named by country and unit, e.g. "UK Tank (6)".
 
-**Card look**: a dark card with a band in the country's colour holding its code, and the value below in the same colour. Cards show only the code and the value, wherever they are; the unit name and motto do not appear on cards. The 9 objectives are labelled by letter only. *Chosen in the [card design preview](https://claude.ai/artifact/XwMCDxPQRuvjpbVCHaEMEa), round 2.*
+**Card look**: a dark card with a band in the country's colour holding its code, and the value below in the same colour. Cards show only the code and the value, wherever they are; the unit name and motto do not appear on cards. The 9 objectives are labelled by letter; a claimed one also shows its claimer's callsign (see Last move). *Chosen in the [card design preview](https://claude.ai/artifact/XwMCDxPQRuvjpbVCHaEMEa), round 2.*
 
 ### Objectives
 
@@ -72,7 +72,7 @@ On their turn, the active player:
 2. **Claims** objectives. The app claims automatically every objective the player can prove they have won (see [Claiming an objective](#claiming-an-objective)).
 3. **Draws** one card from the deck, if any are left. Once the deck is empty, nobody draws and play goes on.
 
-**Passing**: a player who can play must play. A player who cannot play, because they have no cards in hand or no empty slot at any unclaimed objective, passes: the app does it for them, as there is nothing to choose. Step 2 still happens, step 3 does not (a passing player does not draw), then the turn goes to the opponent.
+**Passing**: a player who can play must play. A player who cannot play, because they have no cards in hand or no empty slot at any unclaimed objective, passes: as there is nothing to choose, the app does it for them, after the same one-second pause as a bot move. Step 2 still happens, step 3 does not (a passing player does not draw), then the turn goes to the opponent.
 
 A played card stays where it is for the rest of the game. *Some Battle Line tactics cards move or remove played cards; this holds until tactics cards are added.*
 
@@ -115,7 +115,7 @@ The game ends at once, with no further plays or claims, when a player holds:
 - **Breakthrough**: 3 adjacent objectives, or
 - **Envelopment**: any 5 objectives.
 
-The claims of one turn are made first. Then the win is checked. One match is one game; *Battle Line's multi-game scoring is not used*. The end screen names the winner and offers a rematch, which opens a new match with the player who asked for it as its creator. Against a human, that player shares the new match's link as for any new match; the finished match does not lead to it.
+The claims of one turn are made first. Then the win is checked. If they bring both a breakthrough and an envelopment, the end screen names the breakthrough. One match is one game; *Battle Line's multi-game scoring is not used*. The end screen names the winner and leads only back to the lobby; there is no rematch.
 
 ## Hidden information
 
@@ -135,9 +135,9 @@ The bot plays a legal move with a simple strategy, not search. It decides with w
   1. The highest formation the side can still become (wedge, then phalanx, battalion, skirmish).
   2. A card that completes a formation, then one added to a side that already has cards, then one that starts an empty side.
   3. A higher value.
-  4. An objective next to one the bot holds, then the one closest to the middle (objective E).
+  4. An objective next to one the bot holds, then the one closest to the middle (objective E), then the earlier letter.
   5. A card of the country that comes first in the country table.
-- **No good play**: it plays its lowest card (between equal values, the country that comes first in the country table) on a lost objective with an empty slot; if there is none, on the objective where its side's best possible formation is the weakest, breaking ties as in step 4.
+- **No good play**: it plays its lowest card (between equal values, the country that comes first in the country table) on a lost objective with an empty slot; if there is none, it plays that card on the objective where its side's best possible formation, with cards not on the table, is the weakest (lowest rank, then lowest total), breaking ties as in step 4.
 - It passes only when it has no legal play.
 
 Claiming and drawing work for the bot exactly as for a human.

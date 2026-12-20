@@ -18,7 +18,7 @@ Three to five unit cards lie face up beside the deck. At step 3 of their turn, t
 
 *Adapted from Lost Cities' three-round match.*
 
-A match becomes a series of games, for example best of 3, instead of one game. The end screen shows the series score and starts the next game in the same match. A new match is offered only once the series is over.
+A match becomes a series of games, for example best of 3, instead of one game. The end screen shows the series score and starts the next game in the same match. Back to lobby is offered only once the series is over.
 
 - **Why**: more replay value, and one unlucky deal no longer decides the match.
 - **Rules of play**: unchanged. Each game is set up and played exactly as now, except who plays first in later games (below).
