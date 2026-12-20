@@ -173,8 +173,11 @@ function returnToLobby(): void {
   })
 }
 
-// Watch for bot turns and trigger simulated bot action
-watch(matchState, (state) => {
+/**
+ * Plays the bot's turn after a pause when it is due and this player is in the first seat.
+ * @param state - Latest match state
+ */
+function playBotTurnIfDue(state: MatchState | null): void {
   if (state === null || client === null || botTurnInProgress) {
     return
   }
@@ -190,15 +193,23 @@ watch(matchState, (state) => {
         return
       }
 
-      client.passTurn(state.turnCount).catch((err: unknown) => {
+      client.passTurn(state.turnCount).then(() => {
+        botTurnInProgress = false
+        botTimer = 0
+
+        // The bot's turn may have come back while this move awaited acknowledgement, when new states were ignored
+        playBotTurnIfDue(matchState.value)
+      }, (err: unknown) => {
         errorMessage.value = err instanceof Error ? err.message : 'Bot turn execution failed.'
-      }).finally(() => {
         botTurnInProgress = false
         botTimer = 0
       })
     }, 1000)
   }
-})
+}
+
+// Watch for bot turns and trigger simulated bot action
+watch(matchState, playBotTurnIfDue)
 
 onMounted(() => {
   void connectToMatch()

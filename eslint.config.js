@@ -8,8 +8,11 @@ import globals from 'globals'
 // type-aware rules, which read the projects referenced by tsconfig.json
 export default withVueTs(
   {
-    // Build output is generated, and linting it fails on bundled vendor code
-    ignores: ['dist/'],
+    // Build output and the coverage report are generated, and linting them fails on bundled code
+    ignores: [
+      'dist/',
+      'coverage/',
+    ],
   },
   js.configs.recommended,
   vueTsConfigs.recommendedTypeChecked,

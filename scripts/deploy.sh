@@ -4,6 +4,6 @@ set -e
 
 cd "$(dirname "$0")/.."
 
-npm run build
+npm run verify
 
 firebase deploy --only hosting

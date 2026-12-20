@@ -3,7 +3,7 @@ import {doc,
   runTransaction,
   serverTimestamp} from 'firebase/firestore'
 import type {DocumentReference, Unsubscribe} from 'firebase/firestore'
-import {nextSeat} from '@/game/rules'
+import {createInitialSessionState, nextSeat} from '@/game/rules'
 import {createMatchCode} from '@/match/codes'
 import {currentPlayerId, firestore} from '@/match/firebase'
 import {parseMatchState} from '@/match/match_state'
@@ -70,6 +70,7 @@ export class MatchClient {
     }
 
     const started = vsBot
+    const session = createInitialSessionState()
 
     for (let attempt = 0; attempt < CODE_ATTEMPTS; attempt++) {
       const code = createMatchCode()
@@ -83,11 +84,11 @@ export class MatchClient {
         }
 
         transaction.set(reference, {
-          phase: started ? 'playing' : 'lobby',
+          phase: started ? session.phase : 'lobby',
           players: seats,
-          turnIndex: 0,
-          turnCount: 1,
-          winner: null,
+          turnIndex: session.turnIndex,
+          turnCount: session.turnCount,
+          winner: session.winner,
           createdAt: serverTimestamp(),
         })
 
@@ -144,11 +145,13 @@ export class MatchClient {
         },
       ]
 
+      const session = createInitialSessionState()
+
       transaction.update(reference, {
         players: updatedPlayers,
-        phase: 'playing',
-        turnIndex: 0,
-        turnCount: 1,
+        phase: session.phase,
+        turnIndex: session.turnIndex,
+        turnCount: session.turnCount,
       })
     })
   }

@@ -25,7 +25,12 @@
 
 ## Imports
 
-Always use the `@` path alias (mapped to `src/`). No relative paths (`./`, `../`). No file extensions.
+Always use the `@` path alias (mapped to `src/`); in `tests/`, helpers under `tests/support/` use `@tests`. No relative paths (`./`, `../`). No file extensions. The one exception is `vitest.config.ts`, which imports `./vite.config.ts` by its relative path, extension included, as Vite's config loader needs.
+
+## Tests
+
+- Import `describe`, `it`, `expect` (and `vi`, `beforeEach`, `afterEach` as needed) from `'vitest'`; globals are off.
+- The top-level `describe` names the component or module, nested ones its functions or methods; test names read `'should ...'`.
 
 ## Getters
 

@@ -95,7 +95,9 @@ export function parseMatchState(code: string, raw: unknown): MatchState | null {
   }
 
   const turnIndex = record.turnIndex === 1 ? 1 : 0
-  const turnCount = typeof record.turnCount === 'number' && record.turnCount >= 1 ? record.turnCount : 1
+  const turnCount = typeof record.turnCount === 'number' && Number.isInteger(record.turnCount) && record.turnCount >= 1
+    ? record.turnCount
+    : 1
   const winner = typeof record.winner === 'string' ? record.winner : null
 
   return {
