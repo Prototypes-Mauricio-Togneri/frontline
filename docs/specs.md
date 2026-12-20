@@ -15,15 +15,15 @@ Frontline is a two-player card game with the rules of Reiner Knizia's *Battle Li
 
 | Value | Unit |
 |---|---|
-| 1 | Assault Squad |
+| 1 | Infantry |
 | 2 | Machine Gun |
-| 3 | Rocket Crew |
+| 3 | Mortar |
 | 4 | Sniper |
 | 5 | Humvee |
 | 6 | Tank |
-| 7 | Artillery Vehicle |
+| 7 | Artillery |
 | 8 | Helicopter |
-| 9 | Jet Fighter |
+| 9 | Fighter Jet |
 | 10 | Bomber |
 
 Countries take the place of Battle Line's six colours. Each has a motto, shown with its cards.
