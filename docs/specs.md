@@ -5,7 +5,7 @@ Frontline is a two-player card game with the rules of Reiner Knizia's *Battle Li
 ## Scope
 
 - **In the first version**: the 60 unit cards, the 9 flags, automatic flag claiming, one game per match, and a simple bot.
-- **Later**: the 10 tactics cards (see [Later: tactics cards](#later-tactics-cards)). Nothing in the first version may depend on them.
+- **Later**: tactics cards (see [Later: tactics cards](#later-tactics-cards)). Nothing in the first version may depend on them.
 
 ## Components
 
@@ -85,6 +85,7 @@ A player wins a flag when they hold a complete formation (3 cards) there and it 
 
 - **Opponent also complete**: compare the two formations directly.
 - **Opponent incomplete**: the flag is won only if no possible completion of the opponent's side beats it. Possible completions use every unit card that is **not on the table**, that is, cards in either hand or in the deck. The claimer's own hand is not used as proof. *Battle Line lets players prove with open information only, and a player's own hand isn't open.* If the opponent's best possible completion would at most tie, the claimer wins, because the opponent would complete last.
+- **Opponent out of cards**: once the opponent has no cards in hand and the deck is empty, their side can never grow, so it counts as final: a complete formation beats it however strong its cards are. *Battle Line does not cover this. Without it, a player whose slots are all full could keep the game from ending, because the cards in their hand would still count as possible completions for the opponent.*
 - Claims are only made for the active player, at step 2 of their turn. A flag the opponent has already won is claimed on the opponent's next turn.
 - More than one flag can be claimed in a turn.
 - A claimed flag moves to the claimer's side. No card may be added to either side of it afterwards.
@@ -116,25 +117,9 @@ The bot plays a legal move with a simple strategy, not search:
 
 Claiming and drawing work for the bot exactly as for a human.
 
-## Open questions
-
-- **Stalled game**: one player could have filled all their slots while still holding cards, while the other has open slots and an empty hand. Then neither can play, and flags may still fail the proof because the cards in the first player's hand count as possibly available to the opponent. Battle Line does not cover this. A fallback rule is needed, e.g. when both players pass in a row, each unclaimed flag goes to the stronger side as it stands, and stays unclaimed if both sides are incomplete.
-
 ## Later: tactics cards
 
-Not in the first version. This section records Battle Line's rules so they can be added later. In Battle Line they form a second, separate deck of 10, and a player may draw from either deck.
+Not in the first version. This section records Battle Line's rules so they can be added later. In Battle Line tactics cards form a second, separate deck, and a player may draw from either deck.
 
-- **Limits**: a player may never have played more tactics cards than the opponent plus one. Each player may have only one leader on their side. A second leader stays in hand until the game ends.
-- **Morale**: played into a slot like a unit card.
-  - *Alexander* and *Darius* (leaders): wild cards. Country and value are chosen when the flag is resolved.
-  - *Companion Cavalry*: value 8, country chosen when resolved.
-  - *Shield Bearers*: value 1, 2 or 3, country chosen when resolved.
-- **Environment**: played on the player's side of an unclaimed flag. It stays until the game ends.
-  - *Fog*: formations don't count at that flag. Only the totals are compared.
-  - *Mud*: each side needs 4 cards at that flag to complete a formation.
-- **Guile**: played face up beside the tactics deck.
-  - *Scout*: draw 3 cards from one or both decks, then put any 2 cards from hand back on top of their decks.
-  - *Redeploy*: move one of your cards at an unclaimed flag to an empty slot of yours at another unclaimed flag, or discard it.
-  - *Deserter*: discard one of the opponent's cards at an unclaimed flag.
-  - *Traitor*: take one of the opponent's unit cards at an unclaimed flag and put it in an empty slot of yours at an unclaimed flag.
-- **Advanced rule** (optional in Battle Line): flags may be claimed only at the start of a player's turn.
+- **Limits**: a player may never have played more tactics cards than the opponent plus one.
+- **Advanced rule** flags may be claimed only at the start of a player's turn.
