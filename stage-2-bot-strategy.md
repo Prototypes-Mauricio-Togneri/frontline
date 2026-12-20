@@ -24,6 +24,8 @@ This stage builds the bot's choice of move as pure TypeScript under `src/game/`,
 5. **Several lost objectives with an empty slot are ordered as the spec's step 4 orders good plays:** next to an objective the bot holds, then closest to E, then the earlier letter. The spec gives no order here; this is the plan's reading, reusing the spec's only objective ordering.
 6. **For a lost objective, the bot must strictly beat a complete opponent side.** The opponent completed first, so a tie goes to them (spec tie rule).
 7. **A good play is judged after the card is placed.** That card is then on the table and no longer in the pool, as the spec's "after which" says.
+8. **The first ordering key compares formation rank only, not total.** Reason: the spec lists only ranks there, and counting the total would decide most ties before the spec's later keys are reached.
+9. **Go on bot move speed (2026-12-20).** Over the 20 simulated games (870 moves) a move averaged 2.7 ms (median 1.3 ms, slowest 29 ms), far under the 200 ms threshold, so no speed-up is needed before stage 3.
 
 ## Facts checked in the code
 
@@ -37,22 +39,22 @@ Read on 2026-12-20.
 
 When done, the bot can tell which objectives are lost to it, from public information only.
 
-- [ ] **Bot view.** New `src/game/bot_strategy.ts`: the `BotView` type (seat, own hand, objectives, opponent hand size, deck size) and `botView(game, seat)`. Checked by a test that the view holds no opponent cards and no deck cards.
-- [ ] **Lost objective.** `isLostObjective(view, index)`: the objective is unclaimed and either the opponent could prove the claim now (`canClaim` for the opponent, with the bot counting as out of cards from its hand size and the deck size), or the opponent's side is complete and `bestCompletion` of the bot's side using only its hand does not strictly beat it.
-- [ ] **Lost objective tests.** New `tests/game/bot_strategy.test.ts`: an objective the opponent could claim now is lost; a complete opponent side the bot's hand can beat is not lost; one it can only tie is lost; claimed objectives are never offered.
-- [ ] **Verify.** `npx vitest run tests/game/bot_strategy.test.ts`, `npm run lint`, `npm run build` pass.
+- [x] **Bot view.** New `src/game/bot_strategy.ts`: the `BotView` type (seat, own hand, objectives, opponent hand size, deck size) and `botView(game, seat)`. Checked by a test that the view holds no opponent cards and no deck cards.
+- [x] **Lost objective.** `isLostObjective(view, index)`: the objective is unclaimed and either the opponent could prove the claim now (`canClaim` for the opponent, with the bot counting as out of cards from its hand size and the deck size), or the opponent's side is complete and `bestCompletion` of the bot's side using only its hand does not strictly beat it.
+- [x] **Lost objective tests.** New `tests/game/bot_strategy.test.ts`: an objective the opponent could claim now is lost; a complete opponent side the bot's hand can beat is not lost; one it can only tie is lost; claimed objectives are never offered.
+- [x] **Verify.** `npx vitest run tests/game/bot_strategy.test.ts`, `npm run lint`, `npm run build` pass.
 
 ## Phase 2 — Choosing a move
 
 When done, `chooseBotMove(view)` returns a legal move for any position.
 
-- [ ] **Good plays.** A play of a hand card on an objective that is not lost and has an empty slot on the bot's side, after which the bot's best possible formation there is above a host (`bestCompletion` of the side with the card, from `cardsOffTable` with the card placed).
-- [ ] **Ordering.** Among good plays, in order: the highest formation the side can still become; a card that completes a formation, then one added to a side that already has cards, then one starting an empty side; the higher value; an objective next to one the bot holds, then closest to E, then the earlier letter; the country that comes first in the country table.
-- [ ] **No good play.** The lowest card (equal values: the country first in the table). It goes on a lost objective with an empty slot (several: ordered as in Decision 5). If there is none, it goes on the objective whose side's best possible formation, measured before placing, is the weakest (lowest rank, then lowest total; a side that cannot be completed is weakest), with ties broken as in step 4.
-- [ ] **Passing.** `chooseBotMove` returns a pass only when `legalPlays` is empty.
-- [ ] **Strategy tests.** In `tests/game/bot_strategy.test.ts`: one test per ordering key, with positions where only that key decides; the lowest-card fallback onto a lost objective; the weakest-side fallback, measured before placing; a pass only with no legal play. Hidden information: two games that differ only in the opponent's hand and the deck order give the same move. Whole games: 20 seeded games with the bot in both seats, where every move is accepted by `takeTurn` and every game ends with a winner.
-- [ ] **Docs.** `docs/specs.md`, Bot section: the fallback line says the weakest side is measured before the card is placed, and a side that cannot be completed counts as weakest. `docs/game.md`, Bots: the strategy exists but match bots still pass until stage 3. `AGENTS.md`: the `game/` line lists `bot_strategy.ts`.
-- [ ] **Verify.** `npm run lint:fix`, `npm test`, `npm run build` pass; run `delta-review` on the files changed in this stage and re-run the bot tests after any fix it applies.
+- [x] **Good plays.** A play of a hand card on an objective that is not lost and has an empty slot on the bot's side, after which the bot's best possible formation there is above a host (`bestCompletion` of the side with the card, from `cardsOffTable` with the card placed).
+- [x] **Ordering.** Among good plays, in order: the highest formation rank the side can still become (rank only, Decision 8); a card that completes a formation, then one added to a side that already has cards, then one starting an empty side; the higher value; an objective next to one the bot holds, then closest to E, then the earlier letter; the country that comes first in the country table.
+- [x] **No good play.** The lowest card (equal values: the country first in the table). It goes on a lost objective with an empty slot (several: ordered as in Decision 5). If there is none, it goes on the objective whose side's best possible formation, measured before placing, is the weakest (lowest rank, then lowest total; a side that cannot be completed is weakest), with ties broken as in step 4.
+- [x] **Passing.** `chooseBotMove` returns a pass only when `legalPlays` is empty.
+- [x] **Strategy tests.** In `tests/game/bot_strategy.test.ts`: one test per ordering key, with positions where only that key decides; the lowest-card fallback onto a lost objective; the weakest-side fallback, measured before placing; a pass only with no legal play. Hidden information: two games that differ only in the opponent's hand and the deck order give the same move. Whole games: 20 seeded games with the bot in both seats, where every move is accepted by `takeTurn` and every game ends with a winner.
+- [x] **Docs.** `docs/specs.md`, Bot section: the fallback line says the weakest side is measured before the card is placed, and a side that cannot be completed counts as weakest. `docs/game.md`, Bots: the strategy exists but match bots still pass until stage 3. `AGENTS.md`: the `game/` line lists `bot_strategy.ts`.
+- [x] **Verify.** `npm run lint:fix`, `npm test`, `npm run build` pass; run `delta-review` on the files changed in this stage and re-run the bot tests after any fix it applies.
 
 ## Tests
 
@@ -68,12 +70,12 @@ When done, `chooseBotMove(view)` returns a legal move for any position.
 
 ## Done when
 
-- [ ] `chooseBotMove(botView(game, seat))` returns a legal move for every position reached in the simulation.
-- [ ] Every rule in the spec's Bot section has a passing test.
-- [ ] The bot's move does not change when only the opponent's hand or the deck order changes.
-- [ ] `npm run lint`, `npm test` and `npm run build` pass.
-- [ ] `docs/specs.md`, `docs/game.md` and `AGENTS.md` are updated.
-- [ ] The app behaves as before.
+- [x] `chooseBotMove(botView(game, seat))` returns a legal move for every position reached in the simulation.
+- [x] Every rule in the spec's Bot section has a passing test.
+- [x] The bot's move does not change when only the opponent's hand or the deck order changes.
+- [x] `npm run lint`, `npm test` and `npm run build` pass.
+- [x] `docs/specs.md`, `docs/game.md` and `AGENTS.md` are updated.
+- [x] The app behaves as before.
 
 ## Go/no-go points
 

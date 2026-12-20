@@ -137,7 +137,7 @@ The bot plays a legal move with a simple strategy, not search. It decides with w
   3. A higher value.
   4. An objective next to one the bot holds, then the one closest to the middle (objective E), then the earlier letter.
   5. A card of the country that comes first in the country table.
-- **No good play**: it plays its lowest card (between equal values, the country that comes first in the country table) on a lost objective with an empty slot; if there is none, it plays that card on the objective where its side's best possible formation, with cards not on the table, is the weakest (lowest rank, then lowest total), breaking ties as in step 4.
+- **No good play**: it plays its lowest card (between equal values, the country that comes first in the country table) on a lost objective with an empty slot; if there is none, it plays that card on the objective where its side's best possible formation, with cards not on the table and measured before the card is placed, is the weakest (lowest rank, then lowest total; a side that can no longer be completed counts as the weakest), breaking ties as in step 4.
 - It passes only when it has no legal play.
 
 Claiming and drawing work for the bot exactly as for a human.
