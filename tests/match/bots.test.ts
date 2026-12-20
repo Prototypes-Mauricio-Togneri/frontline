@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {isBotTurn} from '@/match/bots'
 import type {MatchState} from '@/match/match_state'
+import {dealtGame} from '@tests/support/dealt_game'
 
 /**
  * Builds a match between a human in seat 1 and a bot in seat 2.
@@ -26,6 +27,7 @@ function botMatch(overrides: Partial<MatchState> = {}): MatchState {
     turnIndex: 1,
     turnCount: 2,
     winner: null,
+    game: dealtGame(),
     ...overrides,
   }
 }

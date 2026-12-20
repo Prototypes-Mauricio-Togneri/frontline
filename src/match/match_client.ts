@@ -3,10 +3,11 @@ import {doc,
   runTransaction,
   serverTimestamp} from 'firebase/firestore'
 import type {DocumentReference, Unsubscribe} from 'firebase/firestore'
-import {createInitialSessionState, nextSeat} from '@/game/rules'
+import {advanceTurn, createGame, createInitialSessionState, takeTurn as applyMove} from '@/game/rules'
+import type {Move} from '@/game/types'
 import {createMatchCode} from '@/match/codes'
 import {currentPlayerId, firestore} from '@/match/firebase'
-import {parseMatchState} from '@/match/match_state'
+import {parseMatchState, toStoredGame} from '@/match/match_state'
 import type {MatchPlayer, MatchState} from '@/match/match_state'
 
 const MATCHES = 'matches'
@@ -71,6 +72,7 @@ export class MatchClient {
 
     const started = vsBot
     const session = createInitialSessionState()
+    const game = toStoredGame(createGame(Math.random))
 
     for (let attempt = 0; attempt < CODE_ATTEMPTS; attempt++) {
       const code = createMatchCode()
@@ -89,6 +91,7 @@ export class MatchClient {
           turnIndex: session.turnIndex,
           turnCount: session.turnCount,
           winner: session.winner,
+          ...game,
           createdAt: serverTimestamp(),
         })
 
@@ -193,10 +196,13 @@ export class MatchClient {
   }
 
   /**
-   * Advances the turn to the other player via a Firestore transaction.
+   * Takes the active seat's turn via a Firestore transaction: applies the move with the game rules, stores the
+   * game and hands the turn on. A move that wins the game also finishes the match with that player as winner.
    * @param expectedTurnCount - The turn count observed by the caller to avoid stale writes
+   * @param move - The card to play and where, or a pass
+   * @throws Error from the game rules when the move is illegal; nothing is written then
    */
-  async passTurn(expectedTurnCount: number): Promise<void> {
+  async takeTurn(expectedTurnCount: number, move: Move): Promise<void> {
     await runTransaction(firestore, async (transaction) => {
       const snapshot = await transaction.get(this.reference)
       const state = parseMatchState(this.code, snapshot.data())
@@ -210,11 +216,17 @@ export class MatchClient {
         return
       }
 
-      const nextTurnIndex = nextSeat(state.turnIndex)
+      const seat = state.turnIndex
+      const result = applyMove(state.game, seat, move)
+      const session = advanceTurn(state)
+      const winner = result.victory === null ? null : state.players[seat]?.uid ?? null
 
       transaction.update(this.reference, {
-        turnIndex: nextTurnIndex,
-        turnCount: state.turnCount + 1,
+        ...toStoredGame(result.game),
+        turnIndex: session.turnIndex,
+        turnCount: session.turnCount,
+        phase: winner === null ? session.phase : 'finished',
+        winner: winner,
       })
     })
   }

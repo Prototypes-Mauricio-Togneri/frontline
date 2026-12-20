@@ -1,6 +1,10 @@
 import {flushPromises} from '@vue/test-utils'
 import {describe, expect, it, vi} from 'vitest'
+import {parseCardId} from '@/game/cards'
+import {legalPlays, takeTurn} from '@/game/rules'
+import type {GameState, Move} from '@/game/types'
 import {MatchClient} from '@/match/match_client'
+import {parseMatchState, toStoredGame} from '@/match/match_state'
 import type {MatchState} from '@/match/match_state'
 import {emitFromCache,
   failListeners,
@@ -8,6 +12,7 @@ import {emitFromCache,
   readDocument,
   signInAs,
   writeDocument} from '@tests/support/fake_firebase'
+import {arrangedGame, dealtGame, storedDeal} from '@tests/support/dealt_game'
 
 const HOST = {
   uid: 'host',
@@ -26,8 +31,9 @@ const GUEST = {
  * @param code - Match code
  * @param turnIndex - Seat to play
  * @param turnCount - Turn number
+ * @param game - The game to store; a fresh deal by default
  */
-function storePlayingMatch(code: string, turnIndex: 0 | 1, turnCount: number): void {
+function storePlayingMatch(code: string, turnIndex: 0 | 1, turnCount: number, game: GameState = dealtGame()): void {
   writeDocument(`matches/${code}`, {
     phase: 'playing',
     players: [
@@ -37,7 +43,59 @@ function storePlayingMatch(code: string, turnIndex: 0 | 1, turnCount: number): v
     turnIndex: turnIndex,
     turnCount: turnCount,
     winner: null,
+    ...toStoredGame(game),
   })
+}
+
+/**
+ * Returns the first card the first seat may play in the dealt game.
+ * @returns A legal play
+ */
+function firstPlay(): Move {
+  const [play] = legalPlays(dealtGame(), 0)
+
+  if (play === undefined) {
+    throw new Error('The dealt game has no play')
+  }
+
+  return play
+}
+
+/**
+ * Builds a play move.
+ * @param id - Card id
+ * @param objective - Index of the objective
+ * @returns The move
+ */
+function playOf(id: string, objective: number): Move {
+  const card = parseCardId(id)
+
+  if (card === null) {
+    throw new Error(`Not a card: ${id}`)
+  }
+
+  return {
+    kind: 'play',
+    card: card,
+    objective: objective,
+  }
+}
+
+/**
+ * Checks that a stored match holds a fresh deal: 7 cards in each hand, 46 in the deck, an empty board.
+ * @param stored - Raw document data
+ */
+function expectFreshDeal(stored: Record<string, unknown> | undefined): void {
+  const game = parseMatchState('ACEF', stored)?.game
+
+  expect(game?.hands[0]).toHaveLength(7)
+  expect(game?.hands[1]).toHaveLength(7)
+  expect(game?.deck).toHaveLength(46)
+  expect(game?.objectives).toHaveLength(9)
+  expect(game?.objectives.every((objective) => (
+    objective.sides[0].length === 0 && objective.sides[1].length === 0 && objective.claimedBy === null
+  ))).toBe(true)
+  expect(game?.lastMove).toBeNull()
 }
 
 /**
@@ -51,6 +109,7 @@ function storeLobby(code: string): void {
     turnIndex: 0,
     turnCount: 1,
     winner: null,
+    ...storedDeal(),
   })
 }
 
@@ -87,6 +146,7 @@ describe('MatchClient', () => {
         winner: null,
       })
       expect(readDocument('matches/AAAA')?.createdAt).toBeInstanceOf(Date)
+      expectFreshDeal(readDocument('matches/AAAA'))
     })
 
     it('should name a creator who gave no name Player 1', async () => {
@@ -122,6 +182,7 @@ describe('MatchClient', () => {
           bot: true,
         },
       ])
+      expectFreshDeal(stored)
     })
 
     it('should try another code when the first is taken', async () => {
@@ -164,6 +225,17 @@ describe('MatchClient', () => {
         ],
         turnIndex: 0,
         turnCount: 1,
+      })
+    })
+
+    it('should keep the deal when the second seat joins', async () => {
+      storeLobby('ACEF')
+      signInAs('guest')
+
+      await MatchClient.join('ACEF', 'Guest')
+
+      expect(readDocument('matches/ACEF')).toMatchObject({
+        ...storedDeal(),
       })
     })
 
@@ -240,6 +312,7 @@ describe('MatchClient', () => {
             turnIndex: 0,
             turnCount: 1,
             winner: null,
+            game: dealtGame(),
           },
           true,
         ],
@@ -329,61 +402,205 @@ describe('MatchClient', () => {
     })
   })
 
-  describe('passTurn', () => {
-    it('should hand the turn to the other seat and count it', async () => {
+  describe('takeTurn', () => {
+    it('should store a play and hand the turn to the other seat', async () => {
       storePlayingMatch('ACEF', 0, 1)
       signInAs('host')
 
       const client = await MatchClient.open('ACEF')
 
-      await client.passTurn(1)
+      await client.takeTurn(1, firstPlay())
 
       expect(readDocument('matches/ACEF')).toMatchObject({
+        ...toStoredGame(takeTurn(dealtGame(), 0, firstPlay()).game),
+        phase: 'playing',
         turnIndex: 1,
         turnCount: 2,
+        winner: null,
       })
     })
 
-    it('should ignore a pass made on a turn that has already moved on', async () => {
-      storePlayingMatch('ACEF', 1, 2)
+    it('should store a pass when the seat has no legal play', async () => {
+      storePlayingMatch('ACEF', 0, 1, arrangedGame({
+        hand1: [
+          'PRK-1',
+          'PRK-2',
+          'PRK-3',
+          'PRK-4',
+          'PRK-5',
+          'PRK-6',
+          'PRK-7',
+        ],
+        objectives: {
+          0: {
+            seat0: [
+              'USA-1',
+              'USA-2',
+              'USA-3',
+            ],
+          },
+          1: {
+            seat0: [
+              'RUS-1',
+              'RUS-2',
+              'RUS-3',
+            ],
+          },
+          2: {
+            seat0: ['CHN-1'],
+          },
+        },
+      }))
 
       const client = await MatchClient.open('ACEF')
 
-      await client.passTurn(1)
+      await client.takeTurn(1, {
+        kind: 'pass',
+      })
 
       expect(readDocument('matches/ACEF')).toMatchObject({
+        phase: 'playing',
         turnIndex: 1,
         turnCount: 2,
+        lastMove: {
+          seat: 0,
+          card: null,
+          objective: null,
+          passed: true,
+        },
       })
     })
 
-    it('should count a double pass of the same turn once', async () => {
+    it('should ignore a move made on a turn that has already moved on', async () => {
+      storePlayingMatch('ACEF', 1, 2)
+
+      const before = readDocument('matches/ACEF')
+      const client = await MatchClient.open('ACEF')
+
+      await client.takeTurn(1, firstPlay())
+
+      expect(readDocument('matches/ACEF')).toEqual(before)
+    })
+
+    it('should count a double submit of the same move once', async () => {
       storePlayingMatch('ACEF', 0, 1)
 
       const client = await MatchClient.open('ACEF')
 
       await Promise.all([
-        client.passTurn(1),
-        client.passTurn(1),
+        client.takeTurn(1, firstPlay()),
+        client.takeTurn(1, firstPlay()),
       ])
 
       expect(readDocument('matches/ACEF')).toMatchObject({
+        ...toStoredGame(takeTurn(dealtGame(), 0, firstPlay()).game),
         turnIndex: 1,
         turnCount: 2,
       })
     })
 
-    it('should not touch a match that is not playing', async () => {
-      storeLobby('ACEF')
+    it('should finish the match with the winning player when a move wins', async () => {
+      storePlayingMatch('ACEF', 1, 2, arrangedGame({
+        hand0: [
+          'USA-4',
+          'USA-5',
+          'USA-6',
+          'USA-7',
+          'USA-8',
+          'USA-9',
+          'USA-10',
+        ],
+        hand1: [
+          'GBR-10',
+          'FRA-1',
+          'FRA-2',
+          'FRA-3',
+          'FRA-4',
+          'FRA-5',
+          'FRA-6',
+        ],
+        objectives: {
+          0: {
+            seat0: [
+              'RUS-1',
+              'RUS-2',
+              'RUS-4',
+            ],
+            seat1: [
+              'USA-1',
+              'USA-2',
+              'USA-3',
+            ],
+            claimedBy: 1,
+          },
+          1: {
+            seat0: [
+              'PRK-1',
+              'PRK-2',
+              'PRK-4',
+            ],
+            seat1: [
+              'CHN-1',
+              'CHN-2',
+              'CHN-3',
+            ],
+            claimedBy: 1,
+          },
+          2: {
+            seat1: [
+              'GBR-8',
+              'GBR-9',
+            ],
+          },
+        },
+      }))
 
       const client = await MatchClient.open('ACEF')
 
-      await client.passTurn(1)
+      await client.takeTurn(2, playOf('GBR-10', 2))
 
       expect(readDocument('matches/ACEF')).toMatchObject({
-        phase: 'lobby',
-        turnCount: 1,
+        phase: 'finished',
+        winner: 'guest',
+        turnIndex: 0,
+        turnCount: 3,
+        lastMove: {
+          seat: 1,
+          card: 'GBR-10',
+          objective: 2,
+          claimed: [2],
+        },
       })
+    })
+
+    it('should refuse an illegal move and write nothing', async () => {
+      storePlayingMatch('ACEF', 0, 1)
+
+      const before = readDocument('matches/ACEF')
+      const client = await MatchClient.open('ACEF')
+      const notInHand = dealtGame().deck[0]
+
+      if (notInHand === undefined) {
+        throw new Error('The dealt game has no deck')
+      }
+
+      await expect(client.takeTurn(1, {
+        kind: 'play',
+        card: notInHand,
+        objective: 0,
+      })).rejects.toThrow('is not in the hand')
+      expect(readDocument('matches/ACEF')).toEqual(before)
+    })
+
+    it('should not touch a match that is not playing', async () => {
+      storeLobby('ACEF')
+
+      const before = readDocument('matches/ACEF')
+      const client = await MatchClient.open('ACEF')
+
+      await client.takeTurn(1, firstPlay())
+
+      expect(readDocument('matches/ACEF')).toEqual(before)
     })
   })
 

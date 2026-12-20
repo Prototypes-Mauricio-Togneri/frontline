@@ -1,35 +1,59 @@
 <script setup lang="ts">
-import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
+import {computed, onBeforeUnmount, onMounted, ref, shallowRef, watch} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
+import GameBoard from '@/components/board/game_board.vue'
+import UnitCard from '@/components/board/unit_card.vue'
+import {botView, chooseBotMove} from '@/game/bot_strategy'
+import {cardName, sameCard, sortHand} from '@/game/cards'
+import type {Card} from '@/game/cards'
+import {findVictory} from '@/game/claims'
+import {legalPlays, nextSeat} from '@/game/rules'
+import type {GameState, Move, PlayerSeat} from '@/game/types'
 import {isBotTurn} from '@/match/bots'
 import {isMatchCode, normaliseMatchCode} from '@/match/codes'
 import {MatchClient} from '@/match/match_client'
 import type {MatchPlayer, MatchState} from '@/match/match_state'
 
 const PLAYER_NAME_STORAGE_KEY = 'frontline.player-name'
+const AUTOMATIC_MOVE_DELAY_MS = 1000 // Pause before a bot move or an automatic pass
+const LETTERS = 'ABCDEFGHI'
 
 const route = useRoute()
 const router = useRouter()
 
 const code = computed<string>(() => normaliseMatchCode(String(route.params.code ?? '')))
-const matchState = ref<MatchState | null>(null)
+// Each snapshot replaces the whole state, which stays plain data so the bot's view can copy it
+const matchState = shallowRef<MatchState | null>(null)
 const clientUid = ref<string>('')
 const loading = ref(true)
 const joining = ref(false)
-const passingTurn = ref(false)
+const committing = ref(false)
 const copied = ref(false)
 const errorMessage = ref<string | null>(null)
 const joinNameInput = ref('')
+const selectedCard = ref<Card | null>(null)
 
 let client: MatchClient | null = null
-let botTurnInProgress = false
-let botTimer = 0
+let automaticMoveInProgress = false
+let automaticMoveTimer = 0
 
-function clearBotTimer(): void {
-  if (botTimer !== 0) {
-    window.clearTimeout(botTimer)
-    botTimer = 0
+function clearAutomaticMoveTimer(): void {
+  if (automaticMoveTimer !== 0) {
+    window.clearTimeout(automaticMoveTimer)
+    automaticMoveTimer = 0
   }
+}
+
+/**
+ * Names objectives by their letters, as a sentence lists them.
+ * @param indexes - Objective indexes
+ * @returns The letters, such as "C", "C and D" or "A, C, E, G and H"
+ */
+function listLetters(indexes: number[]): string {
+  const letters = indexes.map((index) => LETTERS.charAt(index))
+  const last = letters.pop() ?? ''
+
+  return letters.length === 0 ? last : `${letters.join(', ')} and ${last}`
 }
 
 const isCodeValid = computed<boolean>(() => isMatchCode(code.value))
@@ -50,12 +74,12 @@ const mySeatIndex = computed<number>(() => {
   return matchState.value.players.findIndex((player) => player.uid === clientUid.value)
 })
 
-const myPlayer = computed<MatchPlayer | null>(() => {
-  if (matchState.value === null || mySeatIndex.value === -1) {
-    return null
+const mySeat = computed<PlayerSeat | null>(() => {
+  if (mySeatIndex.value === 0 || mySeatIndex.value === 1) {
+    return mySeatIndex.value
   }
 
-  return matchState.value.players[mySeatIndex.value] ?? null
+  return null
 })
 
 const opponentPlayer = computed<MatchPlayer | null>(() => {
@@ -66,6 +90,15 @@ const opponentPlayer = computed<MatchPlayer | null>(() => {
   return matchState.value.players.find((player) => player.uid !== clientUid.value) ?? null
 })
 
+const opponentName = computed<string>(() => opponentPlayer.value?.name ?? 'Opponent')
+
+const callsigns = computed<[string, string]>(() => [
+  matchState.value?.players[0]?.name ?? 'Player 1',
+  matchState.value?.players[1]?.name ?? 'Player 2',
+])
+
+const game = computed<GameState | null>(() => matchState.value?.game ?? null)
+
 const isMyTurn = computed<boolean>(() => {
   if (matchState.value === null || matchState.value.phase !== 'playing') {
     return false
@@ -74,12 +107,78 @@ const isMyTurn = computed<boolean>(() => {
   return matchState.value.turnIndex === mySeatIndex.value
 })
 
-const activePlayer = computed<MatchPlayer | null>(() => {
-  if (matchState.value === null || matchState.value.phase !== 'playing') {
+const myHand = computed<Card[]>(() => (game.value === null || mySeat.value === null ? [] : sortHand(game.value.hands[mySeat.value])))
+
+const opponentHandSize = computed<number>(() => (
+  game.value === null || mySeat.value === null ? 0 : game.value.hands[nextSeat(mySeat.value)].length
+))
+
+const statusText = computed<string>(() => (isMyTurn.value ? 'Your turn' : `${opponentName.value} is playing`))
+
+const moveMessage = computed<string>(() => {
+  const lastMove = game.value?.lastMove ?? null
+
+  if (lastMove === null) {
+    return ''
+  }
+
+  const mine = lastMove.seat === mySeat.value
+  const name = mine ? 'You' : callsigns.value[lastMove.seat]
+
+  if (lastMove.passed || lastMove.card === null || lastMove.objective === null) {
+    return mine ? 'You had no legal play, so your turn passed.' : `${name} had no legal play, so their turn passed.`
+  }
+
+  const taken = lastMove.claimed.length > 0 ? ` and took ${listLetters(lastMove.claimed)}` : ''
+
+  return `${name} played ${cardName(lastMove.card)} at ${LETTERS.charAt(lastMove.objective)}${taken}.`
+})
+
+const lastMovePassed = computed<boolean>(() => game.value?.lastMove?.passed === true)
+
+const winnerSeat = computed<PlayerSeat | null>(() => {
+  const state = matchState.value
+
+  if (state === null || state.phase !== 'finished' || state.winner === null) {
     return null
   }
 
-  return matchState.value.players[matchState.value.turnIndex] ?? null
+  const index = state.players.findIndex((player) => player.uid === state.winner)
+
+  return index === 0 || index === 1 ? index : null
+})
+
+const endTitle = computed<string>(() => {
+  if (winnerSeat.value === null) {
+    return 'Match over'
+  }
+
+  return winnerSeat.value === mySeat.value ? 'You won' : `${callsigns.value[winnerSeat.value]} won`
+})
+
+const victoryLine = computed<string>(() => {
+  if (game.value === null || winnerSeat.value === null) {
+    return ''
+  }
+
+  const victory = findVictory(game.value.objectives, winnerSeat.value)
+
+  if (victory === null) {
+    return ''
+  }
+
+  const letters = listLetters(victory.objectives)
+
+  return victory.kind === 'breakthrough' ? `Breakthrough: ${letters} in a row` : `Envelopment: ${letters}`
+})
+
+// A selected card that has left the hand is no longer selected
+watch(myHand, (hand) => {
+  const selected = selectedCard.value
+
+  if (selected !== null && !hand.some((card) => sameCard(card, selected))) {
+    selectedCard.value = null
+  }
 })
 
 async function connectToMatch(): Promise<void> {
@@ -138,19 +237,42 @@ async function attemptJoin(name: string): Promise<void> {
   }
 }
 
-async function handlePassTurn(): Promise<void> {
-  if (!isMyTurn.value || passingTurn.value || client === null || matchState.value === null) {
+/**
+ * Selects a card in the hand, or puts it back when it is already selected.
+ * @param card - The tapped card
+ */
+function toggleCard(card: Card): void {
+  if (committing.value) {
     return
   }
 
-  passingTurn.value = true
+  selectedCard.value = selectedCard.value !== null && sameCard(selectedCard.value, card) ? null : card
+}
+
+/**
+ * Plays the selected card on an objective.
+ * @param objective - Index of the objective
+ */
+async function playSelectedCard(objective: number): Promise<void> {
+  const card = selectedCard.value
+
+  if (!isMyTurn.value || committing.value || card === null || client === null || matchState.value === null) {
+    return
+  }
+
+  committing.value = true
 
   try {
-    await client.passTurn(matchState.value.turnCount)
+    await client.takeTurn(matchState.value.turnCount, {
+      kind: 'play',
+      card: card,
+      objective: objective,
+    })
   } catch (err: unknown) {
-    errorMessage.value = err instanceof Error ? err.message : 'Failed to pass turn.'
+    errorMessage.value = err instanceof Error ? err.message : 'Failed to play the card.'
   } finally {
-    passingTurn.value = false
+    committing.value = false
+    selectedCard.value = null
   }
 }
 
@@ -174,49 +296,83 @@ function returnToLobby(): void {
 }
 
 /**
- * Plays the bot's turn after a pause when it is due and this player is in the first seat.
+ * Tells which move this app makes on its own now: the bot's, from the first seat, or a pass for a player who cannot play.
+ * @param state - Match state
+ * @returns The kind of automatic move due, or null
+ */
+function automaticMoveDue(state: MatchState): 'bot' | 'pass' | null {
+  if (state.phase !== 'playing' || mySeat.value === null) {
+    return null
+  }
+
+  if (isBotTurn(state)) {
+    return mySeat.value === 0 ? 'bot' : null
+  }
+
+  if (state.turnIndex === mySeat.value && legalPlays(state.game, mySeat.value).length === 0) {
+    return 'pass'
+  }
+
+  return null
+}
+
+/**
+ * Makes the bot's move, or passes for a player with no legal play, after a pause when one is due.
  * @param state - Latest match state
  */
-function playBotTurnIfDue(state: MatchState | null): void {
-  if (state === null || client === null || botTurnInProgress) {
+function playAutomaticMoveIfDue(state: MatchState | null): void {
+  if (state === null || client === null || automaticMoveInProgress) {
     return
   }
 
-  if (isBotTurn(state) && mySeatIndex.value === 0) {
-    botTurnInProgress = true
-    clearBotTimer()
+  const due = automaticMoveDue(state)
 
-    botTimer = window.setTimeout(() => {
-      if (client === null || matchState.value === null) {
-        botTurnInProgress = false
+  if (due === null) {
+    return
+  }
 
-        return
+  automaticMoveInProgress = true
+  clearAutomaticMoveTimer()
+
+  automaticMoveTimer = window.setTimeout(() => {
+    if (client === null) {
+      automaticMoveInProgress = false
+
+      return
+    }
+
+    // The bot decides from its public view only, though this app can read the whole match
+    const move: Move = due === 'bot'
+      ? chooseBotMove(botView(state.game, state.turnIndex))
+      : {
+        kind: 'pass',
       }
 
-      client.passTurn(state.turnCount).then(() => {
-        botTurnInProgress = false
-        botTimer = 0
+    client.takeTurn(state.turnCount, move).then(() => {
+      automaticMoveInProgress = false
+      automaticMoveTimer = 0
 
-        // The bot's turn may have come back while this move awaited acknowledgement, when new states were ignored
-        playBotTurnIfDue(matchState.value)
-      }, (err: unknown) => {
-        errorMessage.value = err instanceof Error ? err.message : 'Bot turn execution failed.'
-        botTurnInProgress = false
-        botTimer = 0
-      })
-    }, 1000)
-  }
+      // Another automatic move may have come due while this one awaited acknowledgement, when new states were ignored
+      playAutomaticMoveIfDue(matchState.value)
+    }, (err: unknown) => {
+      const fallback = due === 'bot' ? 'Bot turn execution failed.' : 'Failed to pass turn.'
+
+      errorMessage.value = err instanceof Error ? err.message : fallback
+      automaticMoveInProgress = false
+      automaticMoveTimer = 0
+    })
+  }, AUTOMATIC_MOVE_DELAY_MS)
 }
 
-// Watch for bot turns and trigger simulated bot action
-watch(matchState, playBotTurnIfDue)
+// Watch for bot turns and turns with no legal play
+watch(matchState, playAutomaticMoveIfDue)
 
 onMounted(() => {
   void connectToMatch()
 })
 
 onBeforeUnmount(() => {
-  clearBotTimer()
+  clearAutomaticMoveTimer()
   client?.dispose()
   client = null
 })
@@ -231,10 +387,6 @@ onBeforeUnmount(() => {
           &larr; LEAVE
         </button>
         <span class="room-code-tag">ROOM: {{ code }}</span>
-      </div>
-
-      <div v-if="matchState?.phase === 'playing'" class="turn-counter">
-        TURN {{ matchState.turnCount }}
       </div>
     </header>
 
@@ -307,58 +459,69 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <!-- Active Match Screen -->
-    <div v-else-if="matchState?.phase === 'playing'" class="match-arena">
-      <!-- Opponent Seat -->
-      <section class="seat-panel opponent-seat" :class="{ 'is-active': !isMyTurn }">
-        <div class="seat-info">
-          <div class="seat-role">OPPONENT // SEAT {{ mySeatIndex === 0 ? '2' : '1' }}</div>
-          <div class="seat-name">
-            {{ opponentPlayer?.name }}
-            <span v-if="opponentPlayer?.bot" class="bot-badge">AI BOT</span>
-          </div>
-        </div>
-        <div class="seat-status">
-          <span v-if="!isMyTurn" class="status-indicator active-indicator">DECIDING</span>
-          <span v-else class="status-indicator waiting-indicator">STANDBY</span>
-        </div>
+    <!-- Match in play, or finished with its final board -->
+    <div v-else-if="game !== null && mySeat !== null" class="match-arena">
+      <section class="opponent-row" :aria-label="`${opponentName} holds ${opponentHandSize} cards`">
+        <span class="opponent-name">
+          {{ opponentName }}
+          <span v-if="opponentPlayer?.bot" class="bot-badge">Bot</span>
+        </span>
+        <span class="opponent-hand">
+          <UnitCard
+            v-for="index in opponentHandSize"
+            :key="index"
+            :card="null"
+            size="back"
+          />
+        </span>
       </section>
 
-      <!-- Center Board / Action Zone -->
-      <section class="board-center">
-        <div class="turn-banner" :class="{ 'my-turn-banner': isMyTurn }">
-          <div class="banner-eyebrow">
-            {{ isMyTurn ? 'YOUR TURN' : 'OPPONENT TURN' }}
-          </div>
-          <h2 class="banner-title">
-            {{ isMyTurn ? 'Orders Awaited' : `${activePlayer?.name ?? 'Opponent'} is playing...` }}
-          </h2>
-        </div>
+      <GameBoard
+        :game="game"
+        :seat="mySeat"
+        :callsigns="callsigns"
+        :selected-card="selectedCard"
+        :active="isMyTurn && !committing"
+        @play="playSelectedCard"
+      />
 
-        <div class="tactical-actions">
-          <button
-            class="btn btn-turn-action"
-            :class="{ 'btn-ready': isMyTurn }"
-            :disabled="!isMyTurn || passingTurn"
-            @click="handlePassTurn"
-          >
-            <span v-if="passingTurn">COMMITTING...</span>
-            <span v-else-if="isMyTurn">PASS TURN &rarr;</span>
-            <span v-else>WAITING FOR OPPONENT...</span>
-          </button>
+      <section v-if="matchState?.phase === 'finished'" class="end-panel" :class="{won: winnerSeat === mySeat}">
+        <div class="end-text">
+          <h2 class="end-title">{{ endTitle }}</h2>
+          <p class="victory-line">{{ victoryLine }}</p>
         </div>
+        <button class="btn btn-secondary" @click="returnToLobby">
+          Back to lobby
+        </button>
+      </section>
+      <section v-else class="status-line">
+        <span class="turn-status" :class="{mine: isMyTurn}">{{ statusText }}</span>
+        <span class="deck-size">
+          <UnitCard :card="null" size="back" class="deck-icon" />
+          Deck {{ game.deck.length }}
+        </span>
+        <span class="turn-number">Turn {{ matchState?.turnCount }}</span>
       </section>
 
-      <!-- Player Seat -->
-      <section class="seat-panel my-seat" :class="{ 'is-active': isMyTurn }">
-        <div class="seat-info">
-          <div class="seat-role">YOU // SEAT {{ mySeatIndex + 1 }}</div>
-          <div class="seat-name">{{ myPlayer?.name }}</div>
-        </div>
-        <div class="seat-status">
-          <span v-if="isMyTurn" class="status-indicator active-indicator">YOUR MOVE</span>
-          <span v-else class="status-indicator waiting-indicator">STANDBY</span>
-        </div>
+      <p class="move-message" :class="{passed: lastMovePassed}" aria-live="polite">{{ moveMessage }}</p>
+
+      <section class="hand" aria-label="Your hand">
+        <button
+          v-for="card in myHand"
+          :key="`${card.country}-${card.value}`"
+          type="button"
+          class="hand-card"
+          :aria-label="cardName(card)"
+          :aria-pressed="selectedCard !== null && sameCard(selectedCard, card)"
+          :disabled="committing || matchState?.phase !== 'playing'"
+          @click="toggleCard(card)"
+        >
+          <UnitCard
+            :card="card"
+            size="hand"
+            :state="selectedCard !== null && sameCard(selectedCard, card) ? 'selected' : 'normal'"
+          />
+        </button>
       </section>
     </div>
   </main>
@@ -412,14 +575,6 @@ onBeforeUnmount(() => {
   background-color: var(--accent-amber-glow);
   padding: 0.25rem 0.6rem;
   border-radius: var(--radius-sm);
-}
-
-.turn-counter {
-  font-family: var(--font-mono);
-  font-size: 0.85rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: var(--accent-cyan);
 }
 
 .state-card {
@@ -574,148 +729,158 @@ onBeforeUnmount(() => {
   border-color: var(--text-secondary);
 }
 
-/* Match Arena Layout */
+/* Match arena: the opponent, the board, the status, the last move and the hand, top to bottom */
 .match-arena {
   flex: 1;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  padding: 1.5rem;
-  max-width: 680px;
   width: 100%;
+  max-width: 760px;
   margin: 0 auto;
+  padding-bottom: 8px;
 }
 
-.seat-panel {
+.opponent-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1.25rem 1.5rem;
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  transition: border-color var(--transition-base), box-shadow var(--transition-base);
+  gap: 8px;
+  padding: 10px 12px 0;
 }
 
-.seat-panel.is-active {
-  border-color: var(--accent-amber);
-  box-shadow: 0 0 20px var(--accent-amber-glow);
-}
-
-.seat-role {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  color: var(--text-tertiary);
-  letter-spacing: 0.05em;
-  margin-bottom: 0.25rem;
-}
-
-.seat-name {
-  font-family: var(--font-display);
-  font-size: 1.15rem;
-  font-weight: 700;
+.opponent-name {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .bot-badge {
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
-  padding: 0.15rem 0.4rem;
-  background-color: rgba(148, 163, 184, 0.15);
-  border: 1px solid rgba(148, 163, 184, 0.3);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 0 6px;
+  border: 1px solid var(--border-prominent);
   border-radius: var(--radius-sm);
   color: var(--text-secondary);
 }
 
-.status-indicator {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 0.3rem 0.6rem;
-  border-radius: var(--radius-sm);
-}
-
-.active-indicator {
-  background-color: var(--accent-amber-glow);
-  color: var(--accent-amber);
-  border: 1px solid var(--accent-amber);
-}
-
-.waiting-indicator {
-  background-color: rgba(100, 116, 139, 0.15);
-  color: var(--text-tertiary);
-}
-
-.board-center {
+.opponent-hand {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 2rem;
-  padding: 2rem 0;
-  text-align: center;
+  gap: 2px;
 }
 
-.turn-banner {
-  padding: 1.5rem 2rem;
-  background-color: var(--bg-surface-elevated);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  width: 100%;
-  max-width: 440px;
-  transition: border-color var(--transition-base);
-}
-
-.turn-banner.my-turn-banner {
-  border-color: var(--accent-amber);
-}
-
-.banner-eyebrow {
+.status-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px;
   font-family: var(--font-mono);
-  font-size: 0.8rem;
-  letter-spacing: 0.1em;
-  color: var(--text-tertiary);
-  margin-bottom: 0.4rem;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-secondary);
 }
 
-.my-turn-banner .banner-eyebrow {
+.turn-status {
+  color: var(--accent-cyan);
+}
+
+.turn-status.mine {
   color: var(--accent-amber);
 }
 
-.banner-title {
-  font-family: var(--font-display);
-  font-size: 1.5rem;
-  font-weight: 700;
+.deck-size {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.tactical-actions {
-  width: 100%;
-  max-width: 320px;
+.move-message {
+  min-height: 19px;
+  margin: 8px 12px 0;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  line-height: 1.35;
+  color: #cbd5e1;
 }
 
-.btn-turn-action {
-  width: 100%;
-  padding: 1rem 1.5rem;
-  font-family: var(--font-mono);
-  font-size: 0.95rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  background-color: var(--bg-surface-elevated);
+.move-message.passed {
+  padding: 8px 10px;
+  background: var(--accent-amber-glow);
+  color: var(--accent-amber);
+}
+
+.hand {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  padding: 16px 8px;
+}
+
+.hand-card {
+  display: block;
+  padding: 0;
+  border-radius: 6px;
+}
+
+.hand-card:disabled {
+  cursor: default;
+}
+
+.end-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 12px;
+  padding: 14px 16px;
   border: 1px solid var(--border-prominent);
-  color: var(--text-tertiary);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
 }
 
-.btn-turn-action.btn-ready {
-  background-color: var(--accent-amber);
-  color: #0b0e11;
-  border-color: var(--accent-amber);
-  box-shadow: 0 4px 15px var(--accent-amber-glow);
+.end-panel.won {
+  border-color: var(--accent-green);
+  background: rgba(52, 211, 153, 0.08);
 }
 
-.btn-turn-action.btn-ready:hover:not(:disabled) {
-  background-color: #f0b54e;
-  transform: translateY(-2px);
+.end-title {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.won .end-title {
+  color: var(--accent-green);
+}
+
+.victory-line {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+@media (min-width: 720px) {
+  .opponent-hand {
+    gap: 4px;
+  }
+
+  .hand {
+    gap: 8px;
+  }
+
+  .deck-size .deck-icon {
+    --width: 22px;
+    --height: 32px;
+    --radius: 4px;
+    --chevron: 12px;
+  }
 }
 </style>

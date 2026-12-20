@@ -35,12 +35,84 @@ service cloud.firestore {
         && player.uid != request.auth.uid;
     }
 
+    // A map's size stands in for its list of keys: reading a missing key denies the request,
+    // and checks are kept short because a request may evaluate at most 1000 expressions
+    function isValidHands(hands) {
+      return hands.size() == 2
+        && hands.seat0 is list
+        && hands.seat0.size() <= 7
+        && hands.seat1 is list
+        && hands.seat1.size() <= 7;
+    }
+
+    function isValidObjective(objective) {
+      return objective.size() == 4
+        && objective.seat0 is list
+        && objective.seat0.size() <= 3
+        && objective.seat1 is list
+        && objective.seat1.size() <= 3
+        && objective.claimedBy in [null, 0, 1]
+        && objective.firstComplete in [null, 0, 1];
+    }
+
+    function isValidLastMove(move) {
+      return move == null || (
+        move.size() == 5
+        && move.seat in [0, 1]
+        && (move.card == null || move.card is string)
+        && (move.objective == null || move.objective is int)
+        && move.claimed is list
+        && move.passed is bool
+      );
+    }
+
+    function cardsOn(objective) {
+      return objective.seat0.size() + objective.seat1.size();
+    }
+
+    // The rules language has no loops, so the 9 objectives are checked one by one
+    function isValidGame(data) {
+      let objectives = data.objectives;
+      return data.deck is list
+        && data.deck.size() <= 46
+        && isValidHands(data.hands)
+        && objectives is list
+        && objectives.size() == 9
+        && isValidObjective(objectives[0])
+        && isValidObjective(objectives[1])
+        && isValidObjective(objectives[2])
+        && isValidObjective(objectives[3])
+        && isValidObjective(objectives[4])
+        && isValidObjective(objectives[5])
+        && isValidObjective(objectives[6])
+        && isValidObjective(objectives[7])
+        && isValidObjective(objectives[8])
+        && isValidLastMove(data.lastMove)
+        && data.deck.size() + data.hands.seat0.size() + data.hands.seat1.size()
+          + cardsOn(objectives[0]) + cardsOn(objectives[1]) + cardsOn(objectives[2])
+          + cardsOn(objectives[3]) + cardsOn(objectives[4]) + cardsOn(objectives[5])
+          + cardsOn(objectives[6]) + cardsOn(objectives[7]) + cardsOn(objectives[8]) == 60;
+    }
+
+    // One comparison with a literal list costs far fewer expressions than checking each objective
+    function isFreshDeal(data) {
+      let empty = {'seat0': [], 'seat1': [], 'claimedBy': null, 'firstComplete': null};
+      return data.deck is list
+        && data.deck.size() == 46
+        && isValidHands(data.hands)
+        && data.hands.seat0.size() == 7
+        && data.hands.seat1.size() == 7
+        && data.objectives == [empty, empty, empty, empty, empty, empty, empty, empty, empty]
+        && data.lastMove == null;
+    }
+
     function isValidCreate(code) {
       let data = request.resource.data;
       return isSignedIn()
         && isValidCode(code)
-        && data.keys().hasAll(['phase', 'players', 'turnIndex', 'turnCount', 'winner', 'createdAt'])
-        && data.keys().hasOnly(['phase', 'players', 'turnIndex', 'turnCount', 'winner', 'createdAt'])
+        && data.keys().hasAll(['phase', 'players', 'turnIndex', 'turnCount', 'winner', 'createdAt', 'deck', 'hands', 'objectives', 'lastMove'])
+        && data.keys().hasOnly(['phase', 'players', 'turnIndex', 'turnCount', 'winner', 'createdAt', 'deck', 'hands', 'objectives', 'lastMove'])
+        && isFreshDeal(data)
         && data.players is list
         && data.turnIndex == 0
         && data.turnCount == 1
@@ -90,7 +162,7 @@ service cloud.firestore {
       );
     }
 
-    function isValidPassTurn() {
+    function isValidMove() {
       let before = resource.data;
       let after = request.resource.data;
       return isSignedIn()
@@ -101,16 +173,24 @@ service cloud.firestore {
         && before.turnCount is int
         && before.turnCount >= 1
         && isActiveTurnActor(before)
-        && after.diff(before).affectedKeys().hasOnly(['turnIndex', 'turnCount'])
+        && after.diff(before).affectedKeys().hasOnly(['turnIndex', 'turnCount', 'deck', 'hands', 'objectives', 'lastMove', 'phase', 'winner'])
         && after.turnIndex == (before.turnIndex == 0 ? 1 : 0)
-        && after.turnCount == before.turnCount + 1;
+        && after.turnCount == before.turnCount + 1
+        && (
+          (after.phase == 'playing' && after.winner == null)
+          || (
+            after.phase == 'finished'
+            && (after.winner == before.players[0].uid || after.winner == before.players[1].uid)
+          )
+        )
+        && isValidGame(after);
     }
 
     match /matches/{code} {
       allow get: if isSignedIn() && isValidCode(code);
       allow list: if false;
       allow create: if isValidCreate(code);
-      allow update: if isValidCode(code) && (isValidJoin() || isValidPassTurn());
+      allow update: if isValidCode(code) && (isValidJoin() || isValidMove());
       allow delete: if false;
     }
   }
