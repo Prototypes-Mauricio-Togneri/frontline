@@ -22,9 +22,10 @@ A match becomes a series of games, for example best of 3, instead of one game. T
 
 - **Why**: more replay value, and one unlucky deal no longer decides the match.
 - **Rules of play**: unchanged. Each game is set up and played exactly as now.
-- **Bot**: unchanged, unless withdrawing is added (below).
+- **Bot**: unchanged, unless withdrawing or raising the stakes is added (below).
 - **Withdraw** (*adapted from Air, Land & Sea*): a player may concede the current game early. The opponent wins it but scores fewer points the more cards the conceding player still holds, so a lost game can be cut short at a smaller cost. This works only with a points total, not best of 3, and the bot would need a rule for when to withdraw.
-- **Open questions**: best of 3 or a points total (e.g. flags held per game), where withdrawing favours a points total; the points table for a withdrawal; who starts each later game (the loser, or alternating seats).
+- **Raise the stakes** (*adapted from Marvel Snap's Snap*): on their turn, a player may double what the current game is worth. The opponent accepts or withdraws, and withdrawing then costs only the value before the raise. It works like backgammon's doubling cube, needs a points total and withdrawing, and the bot would need rules for when to raise and when to accept.
+- **Open questions**: best of 3 or a points total (e.g. flags held per game), where withdrawing and raising the stakes favour a points total; the points table for a withdrawal; how many times a game may be raised, and whether the same player may raise twice in a row; who starts each later game (the loser, or alternating seats).
 
 ## Discard when stuck
 
@@ -38,3 +39,16 @@ A player who has cards in hand but no empty slot at any unclaimed flag discards 
 - **Bot**: needs a rule for choosing which card to discard.
 - **Not adopted**: Lost Cities' full rule, where any player may discard and then draw from the discard piles. It changes the core game too much.
 - **Open questions**: whether only the top discard or the whole pile is visible.
+
+## Flag effects
+
+*Adapted from Marvel Snap's location effects.*
+
+At setup, some flags are dealt a random effect that changes the rules at that flag for the whole game, for example "total only, formations ignored" or "4 cards per side". These are Battle Line's Fog and Mud tactics cards, fixed to a flag from the start instead of played.
+
+- **Why**: every game's board is different.
+- **Depends on**: tactics cards (see [specs.md](specs.md#later-tactics-cards)). Best added together with Fog and Mud, so the rules are written once.
+- **Claiming**: proofs must apply each flag's effect. The effects are fixed and open, so claims stay provable.
+- **Hidden information**: effects are open to both players from the start.
+- **Bot**: must value formations under each flag's effect.
+- **Open questions**: how many flags get an effect; which effects beyond Fog and Mud.
