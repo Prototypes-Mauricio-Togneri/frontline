@@ -1,0 +1,117 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidCode(code) {
+      return code.matches('^[ACEFGHJKMNPQRTUVWXY34679]{4}$');
+    }
+
+    function isValidPlayer(player) {
+      return player is map
+        && player.keys().hasAll(['uid', 'name', 'bot'])
+        && player.keys().hasOnly(['uid', 'name', 'bot'])
+        && player.uid is string
+        && player.uid.size() > 0
+        && player.uid.size() <= 128
+        && player.name is string
+        && player.name.trim().size() > 0
+        && player.name.size() <= 50
+        && player.bot is bool;
+    }
+
+    function isHumanCaller(player) {
+      return isValidPlayer(player)
+        && player.uid == request.auth.uid
+        && player.bot == false;
+    }
+
+    function isValidBot(player) {
+      return isValidPlayer(player)
+        && player.bot == true
+        && player.uid != request.auth.uid;
+    }
+
+    function isValidCreate(code) {
+      let data = request.resource.data;
+      return isSignedIn()
+        && isValidCode(code)
+        && data.keys().hasAll(['phase', 'players', 'turnIndex', 'turnCount', 'winner', 'createdAt'])
+        && data.keys().hasOnly(['phase', 'players', 'turnIndex', 'turnCount', 'winner', 'createdAt'])
+        && data.players is list
+        && data.turnIndex == 0
+        && data.turnCount == 1
+        && data.winner == null
+        && data.createdAt == request.time
+        && (
+          (
+            data.phase == 'lobby'
+            && data.players.size() == 1
+            && isHumanCaller(data.players[0])
+          )
+          || (
+            data.phase == 'playing'
+            && data.players.size() == 2
+            && isHumanCaller(data.players[0])
+            && isValidBot(data.players[1])
+          )
+        );
+    }
+
+    function isValidJoin() {
+      let before = resource.data;
+      let after = request.resource.data;
+      return isSignedIn()
+        && before.phase == 'lobby'
+        && before.players is list
+        && before.players.size() == 1
+        && before.players[0].uid != request.auth.uid
+        && after.diff(before).affectedKeys().hasOnly(['players', 'phase', 'turnIndex', 'turnCount'])
+        && after.phase == 'playing'
+        && after.players is list
+        && after.players.size() == 2
+        && after.players[0] == before.players[0]
+        && isHumanCaller(after.players[1])
+        && after.turnIndex == 0
+        && after.turnCount == 1;
+    }
+
+    function isActiveTurnActor(data) {
+      let activePlayer = data.players[data.turnIndex];
+      return (
+        activePlayer.bot == false
+        && activePlayer.uid == request.auth.uid
+      ) || (
+        activePlayer.bot == true
+        && data.players[0].uid == request.auth.uid
+      );
+    }
+
+    function isValidPassTurn() {
+      let before = resource.data;
+      let after = request.resource.data;
+      return isSignedIn()
+        && before.phase == 'playing'
+        && before.players is list
+        && before.players.size() == 2
+        && (before.turnIndex == 0 || before.turnIndex == 1)
+        && before.turnCount is int
+        && before.turnCount >= 1
+        && isActiveTurnActor(before)
+        && after.diff(before).affectedKeys().hasOnly(['turnIndex', 'turnCount'])
+        && after.turnIndex == (before.turnIndex == 0 ? 1 : 0)
+        && after.turnCount == before.turnCount + 1;
+    }
+
+    match /matches/{code} {
+      allow get: if isSignedIn() && isValidCode(code);
+      allow list: if false;
+      allow create: if isValidCreate(code);
+      allow update: if isValidCode(code) && (isValidJoin() || isValidPassTurn());
+      allow delete: if false;
+    }
+  }
+}

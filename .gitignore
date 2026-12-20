@@ -1,1 +1,24 @@
-.vscode/
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Logs
+logs
+*.log
+firebase-debug.log*
+firebase-debug.*.log*
+
+# Firebase cache
+.firebase/
+
+# Editor / OS
+.DS_Store
+.idea/
+*.swp
+
+# Custom
+!.vscode/
+!scripts/
+.env.remote

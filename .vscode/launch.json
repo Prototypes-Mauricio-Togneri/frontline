@@ -1,0 +1,26 @@
+/*
+{
+ "version": "0.2.0",
+ "configurations": [
+   {
+     "name": "Run",
+     "request": "launch",
+     "type": "chrome",
+     "url": "http://localhost:5173",
+     "webRoot": "${workspaceFolder}/src",
+     "preLaunchTask": "npm: dev"
+   }
+ ]
+}
+*/
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run",
+      "request": "launch",
+      "type": "node-terminal",
+      "command": "npm run dev -- --host"
+    }
+  ]
+}

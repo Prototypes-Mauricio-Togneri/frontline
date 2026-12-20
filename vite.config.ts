@@ -19,8 +19,8 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(packageJson.version),
   },
   build: {
-    // Firebase Hosting serves backend/public (see backend/firebase.json)
-    outDir: '../backend/public',
+    // Firebase Hosting serves dist (see firebase.json)
+    outDir: 'dist',
     emptyOutDir: true,
   },
 })
