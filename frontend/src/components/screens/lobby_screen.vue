@@ -81,7 +81,6 @@ async function handlePlayWithBots(): Promise<void> {
       <header class="lobby-header">
         <div class="lobby-badge">PHASE 1 // DEPLOYMENT</div>
         <h1 class="lobby-title">FRONTLINE</h1>
-        <p class="lobby-subtitle">Turn-based tactical 2-player arena</p>
       </header>
 
       <form class="lobby-form" @submit.prevent="handleCreateMatch">
@@ -171,12 +170,6 @@ async function handlePlayWithBots(): Promise<void> {
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--text-primary);
-  margin-bottom: 0.25rem;
-}
-
-.lobby-subtitle {
-  color: var(--text-secondary);
-  font-size: 0.9rem;
 }
 
 .lobby-form {
