@@ -4,8 +4,13 @@ Frontline is a two-player card game with the rules of Reiner Knizia's *Battle Li
 
 ## Scope
 
-- **In the first version**: the 60 unit cards, the 9 flags, automatic flag claiming, one game per match, and a simple bot.
+- **In the first version**: the 60 unit cards, the 9 objectives, automatic claiming, one game per match, and a simple bot.
 - **Later**: tactics cards (see [Later: tactics cards](#later-tactics-cards)). Nothing in the first version may depend on them.
+- **Not handled**: a player who leaves mid-game. There is no concede and no timeout; the game stays unfinished.
+
+## Screens
+
+The first version supports phones held upright as well as desktop.
 
 ## Components
 
@@ -26,26 +31,28 @@ Frontline is a two-player card game with the rules of Reiner Knizia's *Battle Li
 | 9 | Fighter Jet |
 | 10 | Bomber |
 
-Countries take the place of Battle Line's six colours. Each has a motto, shown with its cards.
+Countries take the place of Battle Line's six colours. Each has a code, a colour and a motto. The motto is background only: the game does not show it.
 
-| Country | Motto |
-|---|---|
-| USA | For freedom |
-| Russia | For motherland |
-| China | For the party |
-| North Korea | For the leader |
-| UK | For the crown |
-| France | For the revolution |
+| Country | Code | Colour | Motto |
+|---|---|---|---|
+| USA | USA | #1f70ea | For freedom |
+| Russia | RUS | #5eff3d | For motherland |
+| China | CHN | #ff3429 | For the party |
+| North Korea | PRK | #e5ff1f | For the leader |
+| UK | GBR | #ffffff | For the crown |
+| France | FRA | #ff5cb3 | For the revolution |
 
 A card is named by country and unit, e.g. "UK Tank (6)".
 
-### Flags
+**Card look**: a dark card with a band in the country's colour holding its code, and the value below in the same colour. Cards show only the code and the value, wherever they are; the unit name and motto do not appear on cards. The 9 objectives are labelled by letter only. *Chosen in the [card design preview](https://claude.ai/artifact/XwMCDxPQRuvjpbVCHaEMEa), round 2.*
 
-9 flags in a row between the two players, numbered 1 to 9 from left to right. Each player has 3 card slots on their side of every flag.
+### Objectives
+
+9 objectives in a row between the two players, lettered A to I from left to right. Each player has 3 card slots on their side of every objective. *Battle Line calls them flags; Frontline keeps "flag" for countries.*
 
 ## Setup
 
-1. Place the 9 flags, all unclaimed.
+1. Place the 9 objectives, all unclaimed.
 2. Shuffle the 60 unit cards and deal 7 to each player.
 3. The rest form a face-down deck.
 4. The match creator (Seat 1) plays first. *Battle Line has the non-dealer start; Frontline has no dealer.*
@@ -54,19 +61,19 @@ A card is named by country and unit, e.g. "UK Tank (6)".
 
 On their turn, the active player:
 
-1. **Plays** one card from their hand face up into an empty slot on their side of an unclaimed flag.
-2. **Claims** flags. The app claims automatically every flag the player can prove they have won (see [Claiming a flag](#claiming-a-flag)).
+1. **Plays** one card from their hand face up into an empty slot on their side of an unclaimed objective.
+2. **Claims** objectives. The app claims automatically every objective the player can prove they have won (see [Claiming an objective](#claiming-an-objective)).
 3. **Draws** one card from the deck, if any are left. Once the deck is empty, nobody draws and play goes on.
 
-**Passing**: a player who can play must play. A player who cannot play, because they have no cards in hand or no empty slot at any unclaimed flag, passes. Step 2 still happens, then the turn goes to the opponent.
+**Passing**: a player who can play must play. A player who cannot play, because they have no cards in hand or no empty slot at any unclaimed objective, passes: the app does it for them, as there is nothing to choose. Step 2 still happens, step 3 does not (a passing player does not draw), then the turn goes to the opponent.
 
 A played card stays where it is for the rest of the game. *Some Battle Line tactics cards move or remove played cards; this holds until tactics cards are added.*
 
-The order in which cards were played at a flag does not affect their strength. It only decides ties (see below).
+The order in which cards were played at an objective does not affect their strength. It only decides ties (see below).
 
 ## Formations
 
-The three cards on one player's side of a flag form a formation. From strongest to weakest:
+The three cards on one player's side of an objective form a formation. From strongest to weakest:
 
 | Formation | Cards | Example |
 |---|---|---|
@@ -79,18 +86,18 @@ The three cards on one player's side of a flag form a formation. From strongest 
 - "Consecutive" does not wrap: 9, 10, 1 is not consecutive.
 - A higher-ranked formation beats any lower-ranked one.
 - Between two formations of the same rank, the higher total value wins.
-- **Ties**: when both formations have the same rank and the same total, the player who completed their formation first wins the flag. In Battle Line's words, the player who played the last card into the two formations loses.
+- **Ties**: when both formations have the same rank and the same total, the player who completed their formation first wins the objective. In Battle Line's words, the player who played the last card into the two formations loses.
 
-## Claiming a flag
+## Claiming an objective
 
-A player wins a flag when they hold a complete formation (3 cards) there and it is proven that the opponent's side cannot beat it.
+A player wins an objective when they hold a complete formation (3 cards) there and it is proven that the opponent's side cannot beat it.
 
 - **Opponent also complete**: compare the two formations directly.
-- **Opponent incomplete**: the flag is won only if no possible completion of the opponent's side beats it. Possible completions use every unit card that is **not on the table**, that is, cards in either hand or in the deck. The claimer's own hand is not used as proof. *Battle Line lets players prove with open information only, and a player's own hand isn't open.* If the opponent's best possible completion would at most tie, the claimer wins, because the opponent would complete last.
+- **Opponent incomplete**: the objective is won only if no possible completion of the opponent's side beats it. Possible completions use every unit card that is **not on the table**, that is, cards in either hand or in the deck. That includes the claimer's own hand: a card the claimer holds still counts as one the opponent might get. *Battle Line lets players prove with open information only, and a player's own hand isn't open.* If the opponent's best possible completion would at most tie, the claimer wins, because the opponent would complete last.
 - **Opponent out of cards**: once the opponent has no cards in hand and the deck is empty, their side can never grow, so it counts as final: a complete formation beats it however strong its cards are. *Battle Line does not cover this. Without it, a player whose slots are all full could keep the game from ending, because the cards in their hand would still count as possible completions for the opponent.*
-- Claims are only made for the active player, at step 2 of their turn. A flag the opponent has already won is claimed on the opponent's next turn.
-- More than one flag can be claimed in a turn.
-- A claimed flag moves to the claimer's side. No card may be added to either side of it afterwards.
+- Claims are only made for the active player, at step 2 of their turn. An objective the opponent has already won is claimed on the opponent's next turn.
+- More than one objective can be claimed in a turn.
+- A claimed objective moves to the claimer's side. No card may be added to either side of it afterwards.
 
 *Battle Line leaves claiming to the player, who may forget. Frontline claims automatically.*
 
@@ -98,10 +105,10 @@ A player wins a flag when they hold a complete formation (3 cards) there and it 
 
 The game ends at once, with no further plays or claims, when a player holds:
 
-- **Breakthrough**: 3 adjacent flags, or
-- **Envelopment**: any 5 flags.
+- **Breakthrough**: 3 adjacent objectives, or
+- **Envelopment**: any 5 objectives.
 
-The claims of one turn are made first. Then the win is checked. One match is one game; *Battle Line's multi-game scoring is not used*. The end screen names the winner and offers a rematch, which opens a new match.
+The claims of one turn are made first. Then the win is checked. One match is one game; *Battle Line's multi-game scoring is not used*. The end screen names the winner and offers a rematch, which opens a new match with the player who asked for it as its creator. Against a human, that player shares the new match's link as for any new match; the finished match does not lead to it.
 
 ## Hidden information
 
@@ -109,12 +116,20 @@ Each player sees their own hand, both sides of the table, the number of cards in
 
 **Known limit**: the match is stored in one Firestore document that both players can read, so a determined player can read the opponent's hand and the deck order outside the app. Players are trusted. Truly secret hands would need a server that deals and validates moves, which is not planned.
 
+**Validation**: the Firestore security rules cannot check that a move follows the rules of play. They accept a move only from the active player (or from Seat 1 playing for the bot), only when it raises the turn count by one, and only when the cards keep their shape: hands, deck and slots stay within their sizes and still hold 60 cards between them. This catches broken writes, not cheating.
+
 ## Bot
 
-The bot plays a legal move with a simple strategy, not search:
+The bot plays a legal move with a simple strategy, not search. It decides with what a player would see: its own hand, both sides of the table, the number of cards in the opponent's hand and in the deck. It never looks at the opponent's hand or the deck order, even though the app that runs it can read them.
 
-- It prefers the play that most improves its formation at a flag it can still win: it completes or advances a wedge, then a phalanx, then a battalion, and so on, and prefers higher values.
-- It avoids putting cards on flags that are already lost to a proven or near-certain stronger opponent formation.
+- **Lost objective**: an unclaimed objective the bot cannot win: either the opponent could prove the claim now, or the opponent's side is complete and no formation the bot can make there with the cards on its side and in its hand beats it.
+- **Good play**: a card on an objective that is not lost, after which the bot's side there can still become a wedge, phalanx, battalion or skirmish with cards not on the table.
+- **Choosing a good play**, in order of preference:
+  1. The highest formation the side can still become (wedge, then phalanx, battalion, skirmish).
+  2. A card that completes a formation, then one added to a side that already has cards, then one that starts an empty side.
+  3. A higher value.
+  4. An objective next to one the bot holds, then the one closest to the middle (objective E).
+- **No good play**: it plays its lowest card on a lost objective with an empty slot; if there is none, on the objective where its side's best possible formation is the weakest, breaking ties as in step 4.
 - It passes only when it has no legal play.
 
 Claiming and drawing work for the bot exactly as for a human.
@@ -125,4 +140,4 @@ Not in the first version. This section records Battle Line's rules so they can b
 
 - **Limits**: a player may never have played more tactics cards than the opponent plus one.
 - **Claiming**: tactics cards still in a hand or in the deck are ignored when proving a claim.
-- **Advanced rule** flags may be claimed only at the start of a player's turn.
+- **Advanced rule**: objectives may be claimed only at the start of a player's turn.
