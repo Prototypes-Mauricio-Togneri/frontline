@@ -19,7 +19,7 @@
 
 ## Types
 
-- `strict` and `noUncheckedIndexedAccess` are on and stay on. Do not add `any` to silence an error — this project has no test suite, so the type checker and the type-aware lint rules are the only automated safety net.
+- `strict` and `noUncheckedIndexedAccess` are on and stay on. Do not add `any` to silence an error.
 - Indexing a `Record` or array yields `T | undefined`. Handle the miss (`?? fallback`) rather than asserting it away with `!`.
 - Use `import type` for type-only imports (enforced by `@typescript-eslint/consistent-type-imports` and required by `verbatimModuleSyntax`).
 

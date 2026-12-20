@@ -9,7 +9,7 @@
   - Seat count consistency: The `'lobby'` phase requires exactly 1 player; `'playing'` and `'finished'` require exactly 2 players. Any other player count refuses the document.
   - Turn tracking: `turnIndex` is constrained to `0` or `1`, and `turnCount` must be an integer >= 1 (falling back to 1 if missing, fractional or non-positive).
   - Snapshot handling: Listeners distinguish cache reads from server confirmations via `!snapshot.metadata.fromCache`. Corrupted or missing documents trigger the `onLost` error handler only once confirmed by the server, preventing transient local cache misses from prematurely tearing down the match.
-- **Rules of play**: The game domain lives under `src/game/` as pure, framework-free TypeScript functions and types. Nothing under `src/game/` may import Vue, Firebase, or browser APIs.
+- **Rules of play**: The game domain lives under `src/game/` as pure, framework-free TypeScript functions and types (see Layering in `AGENTS.md`).
   - `REQUIRED_PLAYERS = 2`: Matches are strictly 2-player turn-based engagements.
   - `PlayerSeat`: Zero-indexed seat representation (`0` for Seat 1 / creator, `1` for Seat 2 / opponent).
   - Initial state: Created by `createInitialSessionState()`, starting at `turnIndex = STARTING_SEAT = 0`, `turnCount = 1`, `phase = 'playing'`, and `winner = null`. `MatchClient.create` (bot matches) and `MatchClient.join` take their starting values from it.

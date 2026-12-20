@@ -5,19 +5,21 @@ Frontline (Vite + Vue 3, TypeScript, Composition API with `<script setup>`, Vite
 `src/` is layered, and the layers only ever talk downwards:
 
 - `components/screens/` — the routed screens. `lobby_screen.vue` sets operative callsigns and creates matches (PvP or vs Bot); `match_screen.vue` joins a match opened by its link (`/match/:code`), displays active seats and turn status, coordinates passing turns, and triggers bot moves.
-- `game/` — the game domain, as pure TypeScript functions and types. `types.ts` defines `PlayerSeat` (0 | 1), `SessionPhase` (`lobby` | `playing` | `finished`), and `GameSessionState`; `rules.ts` defines player counts (`REQUIRED_PLAYERS = 2`), starting seat, turn advancement (`advanceTurn`), and alternating seat transitions (`nextSeat`).
-- `match/` — Firestore, as plain classes and functions. `match_client.ts` is one player's connection to one match under `matches/{code}`, managing transactions and snapshot subscriptions; `match_state.ts` holds the stored shapes (`MatchPlayer`, `MatchState`) and validates them without throwing (`parseMatchState`); `bots.ts` detects automated turns (`isBotTurn`), which `match_screen.vue` plays; `codes.ts` generates and validates 4-character unambiguous match codes; `firebase.ts` initialises the app, anonymous auth, and Firestore.
+- `game/` — the game domain, as pure TypeScript functions and types. `types.ts` holds the seat, phase and session state types; `rules.ts` the rules of play.
+- `match/` — Firestore, as plain classes and functions. `match_client.ts` is one player's connection to one match; `match_state.ts` holds the stored shapes and validates them; `bots.ts` tells when it is a bot's turn, which `match_screen.vue` plays; `codes.ts` generates and validates match codes; `firebase.ts` initialises the app, anonymous auth, and Firestore.
 - `assets/styles.css` — the global design tokens (tactical palette, font families, radii, transitions) and reset. Everything else is a scoped component style.
 - `main.ts` creates the root `app.vue`, installs `router.ts`, and mounts.
 
 ## Layering
 
-- **Architecture**: The layers run `components` → `match` → `game`. Nothing under `src/game/` may import Vue or Firebase — the domain logic is strictly pure and framework-free. Nothing under `src/match/` may import Vue. A screen is what joins the UI to the match client and game domain.
+- **Architecture**: The layers run `components` → `match` → `game`. Nothing under `src/game/` may import Vue, Firebase, or browser APIs — the domain logic is strictly pure and framework-free. Nothing under `src/match/` may import Vue. A screen is what joins the UI to the match client and game domain.
 - **State**: Authoritative game state is stored in Firestore (`matches/{code}`). Local component state uses Vue 3 Composition API primitives (`ref`, `computed`). Callsigns are persisted in `localStorage` under `frontline.player-name`.
 
 ## Reference Docs
 
 - `docs/game.md` — match authority, rules of play, lifecycle, and bots. Read before editing `src/match/` or `src/game/`.
+- `docs/specs.md` — the full rulebook the game is being built towards (Battle Line rules, screens, bot strategy); `docs/game.md` describes only what is built so far. Read before adding rules of play.
+- `docs/future.md` — ideas for later versions; none is planned or implemented.
 - `docs/typescript.md` — style, naming, imports, comment conventions. Read when editing TypeScript files.
 
 ## Workflow
