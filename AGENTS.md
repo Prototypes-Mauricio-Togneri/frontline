@@ -5,7 +5,7 @@ Frontline (Vite + Vue 3, TypeScript, Composition API with `<script setup>`, Vite
 `src/` is layered, and the layers only ever talk downwards:
 
 - `components/screens/` — the routed screens. `lobby_screen.vue` sets operative callsigns and creates matches (PvP or vs Bot); `match_screen.vue` joins a match opened by its link (`/match/:code`), displays active seats and turn status, coordinates passing turns, and triggers bot moves.
-- `game/` — the game domain, as pure TypeScript functions and types. `types.ts` holds the seat, phase and session state types; `rules.ts` the rules of play.
+- `game/` — the game domain, as pure TypeScript functions and types. `types.ts` holds the seat, phase, session and game state types; `cards.ts` the countries, units, deck and shuffle; `formations.ts` how three cards rank and compare; `claims.ts` the claim proof and the win check; `rules.ts` the deal and the turn.
 - `match/` — Firestore, as plain classes and functions. `match_client.ts` is one player's connection to one match; `match_state.ts` holds the stored shapes and validates them; `bots.ts` tells when it is a bot's turn, which `match_screen.vue` plays; `codes.ts` generates and validates match codes; `firebase.ts` initialises the app, anonymous auth, and Firestore.
 - `assets/styles.css` — the global design tokens (tactical palette, font families, radii, transitions) and reset. Everything else is a scoped component style.
 - `main.ts` creates the root `app.vue`, installs `router.ts`, and mounts.

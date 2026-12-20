@@ -32,6 +32,7 @@ When it is done, nothing outside `src/game/` uses the new code yet, and the app 
 5. **How a game was won is not stored.** It is recomputed from the claimed objectives, breakthrough first, as the spec says the end screen names the breakthrough when one turn brings both.
 6. **Ties need the completion order.** Each objective records which seat completed its formation first, because the order of play is not otherwise kept and the spec's tie rule depends on it.
 7. **The deck's top card is its first element, and hands are kept sorted** (country table order, then value) after the deal and after every draw, so every screen shows the spec's hand order.
+8. **Keep the brute-force claim proof** (go/no-go, 2026-12-20). The worst case measured about 23 ms for 9 proofs, well under the 100 ms limit, so the faster search is not needed before stage 2.
 
 ## Facts checked in the code
 
@@ -42,43 +43,44 @@ Read on 2026-12-20.
 - `tests/game/rules.test.ts` (70 lines) tests the existing rules. Tests import `describe`, `it`, `expect` from `vitest`, and test names read "should …".
 - Conventions in `docs/typescript.md`: no semicolons, no object shorthand, braces on every block, `snake_case` file names, `@/` imports only, JSDoc on every function, `strict` and `noUncheckedIndexedAccess` (handle `undefined` with `??`, never `!`), `import type` for types.
 - Unverified: how long the worst-case claim proof takes by brute force (an empty opponent side needs 3 cards from up to 57, which is 29,260 combinations per objective). Phase 3 measures it.
+- Measured on 2026-12-20 (Phase 3, Node 24 in this codespace, mean of 10 runs after 3 warm-ups): 9 claim proofs against an empty opponent side with 57 cards off the table take about 23 ms; 9 proofs with 33 cards off the table (every seat-0 side complete) take about 4 ms. Both are under the 100 ms go/no-go limit.
 
 ## Phase 1 — Cards and the deal
 
 When done, a fresh game can be dealt from a random source.
 
-- [ ] **Cards module.** New `src/game/cards.ts`: the country code type (`USA`, `RUS`, `CHN`, `PRK`, `GBR`, `FRA`); the country table in the spec's order with name, code and colour; unit names by value (1 Infantry … 10 Bomber); `Card {country, value}`; `cardId` (`"GBR-6"`) and `parseCardId` (returns `null` for anything else); `cardName` (`"UK Tank (6)"`); `createFullDeck` (60 cards); `sortHand` (country table order, then value); `shuffle(cards, random)` (Fisher–Yates on a copy). Checked by new `tests/game/cards.test.ts`.
-- [ ] **Game types.** In `src/game/types.ts`: `ObjectiveState {sides: [Card[], Card[]], claimedBy: PlayerSeat | null, firstComplete: PlayerSeat | null}`; `LastMove {seat, card: Card | null, objective: number | null, claimed: number[], passed: boolean}`; `GameState {hands: [Card[], Card[]], deck: Card[], objectives: ObjectiveState[], lastMove: LastMove | null}`; `Move`, either a play `{card, objective}` or a pass. In `src/game/rules.ts`: `OBJECTIVE_COUNT = 9`, `SLOTS_PER_SIDE = 3`, `HAND_SIZE = 7`. Checked by `npm run build`.
-- [ ] **Deal.** `createGame(random)` in `src/game/rules.ts`: shuffle the 60 cards, deal 7 to each seat, sort both hands, leave 46 in the deck, 9 empty unclaimed objectives, no last move. Tests in `tests/game/rules.test.ts`: 60 distinct cards in total, sizes 7/7/46, hands sorted, the same random source gives the same deal.
-- [ ] **Verify.** `npx vitest run tests/game`, `npm run lint`, `npm run build` all pass.
+- [x] **Cards module.** New `src/game/cards.ts`: the country code type (`USA`, `RUS`, `CHN`, `PRK`, `GBR`, `FRA`); the country table in the spec's order with name, code and colour; unit names by value (1 Infantry … 10 Bomber); `Card {country, value}`; `cardId` (`"GBR-6"`) and `parseCardId` (returns `null` for anything else); `cardName` (`"UK Tank (6)"`); `createFullDeck` (60 cards); `sortHand` (country table order, then value); `shuffle(cards, random)` (Fisher–Yates on a copy). Checked by new `tests/game/cards.test.ts`.
+- [x] **Game types.** In `src/game/types.ts`: `ObjectiveState {sides: [Card[], Card[]], claimedBy: PlayerSeat | null, firstComplete: PlayerSeat | null}`; `LastMove {seat, card: Card | null, objective: number | null, claimed: number[], passed: boolean}`; `GameState {hands: [Card[], Card[]], deck: Card[], objectives: ObjectiveState[], lastMove: LastMove | null}`; `Move`, either a play `{card, objective}` or a pass. In `src/game/rules.ts`: `OBJECTIVE_COUNT = 9`, `SLOTS_PER_SIDE = 3`, `HAND_SIZE = 7`. Checked by `npm run build`.
+- [x] **Deal.** `createGame(random)` in `src/game/rules.ts`: shuffle the 60 cards, deal 7 to each seat, sort both hands, leave 46 in the deck, 9 empty unclaimed objectives, no last move. Tests in `tests/game/rules.test.ts`: 60 distinct cards in total, sizes 7/7/46, hands sorted, the same random source gives the same deal.
+- [x] **Verify.** `npx vitest run tests/game`, `npm run lint`, `npm run build` all pass.
 
 ## Phase 2 — Formations
 
 When done, any three cards can be ranked, and the best formation a side can still reach is known.
 
-- [ ] **Formations module.** New `src/game/formations.ts`: ranks from strongest to weakest wedge, phalanx, battalion, skirmish, host; `evaluateFormation(cards)` for exactly 3 cards, returning rank and total ("consecutive" never wraps: 9, 10, 1 is not a run); `compareFormations(a, b)` (positive when `a` is stronger, by rank then total; 0 when equal); `bestCompletion(sideCards, pool)`, the strongest formation the side's cards can reach with `3 − n` cards from `pool`, or `null` when the pool holds too few cards. Brute force over combinations.
-- [ ] **Formation tests.** New `tests/game/formations.test.ts`: each example row of the spec's formation table; 9, 10, 1 is a host; same rank, higher total wins; equal rank and total compare as 0; `bestCompletion` from 0, 1, 2 and 3 cards; `null` when the pool is too small.
-- [ ] **Verify.** `npx vitest run tests/game`, `npm run lint`, `npm run build` all pass.
+- [x] **Formations module.** New `src/game/formations.ts`: ranks from strongest to weakest wedge, phalanx, battalion, skirmish, host; `evaluateFormation(cards)` for exactly 3 cards, returning rank and total ("consecutive" never wraps: 9, 10, 1 is not a run); `compareFormations(a, b)` (positive when `a` is stronger, by rank then total; 0 when equal); `bestCompletion(sideCards, pool)`, the strongest formation the side's cards can reach with `3 − n` cards from `pool`, or `null` when the pool holds too few cards. Brute force over combinations.
+- [x] **Formation tests.** New `tests/game/formations.test.ts`: each example row of the spec's formation table; 9, 10, 1 is a host; same rank, higher total wins; equal rank and total compare as 0; `bestCompletion` from 0, 1, 2 and 3 cards; `null` when the pool is too small.
+- [x] **Verify.** `npx vitest run tests/game`, `npm run lint`, `npm run build` all pass.
 
 ## Phase 3 — Claims and winning
 
 When done, the app can tell which objectives a player has proven, and whether someone has won.
 
-- [ ] **Claim proof.** New `src/game/claims.ts`: `cardsOffTable(objectives)` (all 60 cards minus every card on any side, so it includes both hands and the deck); `isOutOfCards(handSize, deckSize)`; `canClaim(objectives, index, seat, opponentOutOfCards)`. It is false when the objective is claimed or the seat's side is not complete. If the opponent's side is complete, compare the two; a tie goes to the seat in `firstComplete`. If the opponent is out of cards, the claim holds. Otherwise take the opponent's `bestCompletion` from `cardsOffTable`: the claim holds when that is `null` or at most ties.
-- [ ] **Win check.** `findVictory(objectives, seat)`: a breakthrough (the first 3 adjacent objectives the seat holds; A and I are not adjacent), else an envelopment (all objectives held, when 5 or more), else `null`.
-- [ ] **Claim tests.** New `tests/game/claims.test.ts`: both sides complete, stronger wins; equal, the first to complete wins; an incomplete opponent who could still win blocks the claim; one who could at most tie does not; a card in the claimer's own hand still counts as one the opponent might get; a USA 8-9-10 wedge claims against an empty side (another 8-9-10 wedge only ties); an opponent out of cards loses to any complete formation; a claimed objective cannot be claimed again; breakthrough, envelopment, both (breakthrough named), none.
-- [ ] **Measure the proof's speed.** A throwaway script in the scratchpad (not committed) times `canClaim` on all 9 objectives with every opponent side empty. Record the result under Facts checked in the code. See the go/no-go point.
-- [ ] **Verify.** `npx vitest run tests/game`, `npm run lint`, `npm run build` all pass.
+- [x] **Claim proof.** New `src/game/claims.ts`: `cardsOffTable(objectives)` (all 60 cards minus every card on any side, so it includes both hands and the deck); `isOutOfCards(handSize, deckSize)`; `canClaim(objectives, index, seat, opponentOutOfCards)`. It is false when the objective is claimed or the seat's side is not complete. If the opponent's side is complete, compare the two; a tie goes to the seat in `firstComplete`. If the opponent is out of cards, the claim holds. Otherwise take the opponent's `bestCompletion` from `cardsOffTable`: the claim holds when that is `null` or at most ties.
+- [x] **Win check.** `findVictory(objectives, seat)`: a breakthrough (the first 3 adjacent objectives the seat holds; A and I are not adjacent), else an envelopment (all objectives held, when 5 or more), else `null`.
+- [x] **Claim tests.** New `tests/game/claims.test.ts`: both sides complete, stronger wins; equal, the first to complete wins; an incomplete opponent who could still win blocks the claim; one who could at most tie does not; a card in the claimer's own hand still counts as one the opponent might get; a USA 8-9-10 wedge claims against an empty side (another 8-9-10 wedge only ties); an opponent out of cards loses to any complete formation; a claimed objective cannot be claimed again; breakthrough, envelopment, both (breakthrough named), none.
+- [x] **Measure the proof's speed.** A throwaway script in the scratchpad (not committed) times `canClaim` on all 9 objectives with every opponent side empty. Record the result under Facts checked in the code. See the go/no-go point.
+- [x] **Verify.** `npx vitest run tests/game`, `npm run lint`, `npm run build` all pass.
 
 ## Phase 4 — Taking a turn
 
 When done, a whole game can be played through pure functions.
 
-- [ ] **Legal plays.** `legalPlays(game, seat)` in `src/game/rules.ts`: every card in the seat's hand on every unclaimed objective with an empty slot on the seat's side.
-- [ ] **One turn.** `takeTurn(game, seat, move)` in `src/game/rules.ts`, returning `{game, claimed, victory}` and leaving its input untouched. It throws an `Error` for a card not in hand, a claimed or full objective, or a pass while a legal play exists. A play puts the card in the next empty slot and, when the side becomes complete and `firstComplete` is empty, records the seat. Then it claims every objective `canClaim` allows for the seat (the opponent counts as out of cards from their hand size and the deck size at that moment), then checks for a win. It draws one card only when there is no win, the move was a play and the deck is not empty, and keeps the hand sorted. It sets `lastMove`, including the claimed objectives and whether it was a pass.
-- [ ] **Turn tests.** In `tests/game/rules.test.ts`: a card goes to the next slot; completion order is recorded once; several objectives are claimed in one turn; a pass still claims and does not draw; an empty deck means no draw and play goes on; a win stops the draw; each illegal move throws; the input state is not changed; the hand stays sorted after a draw.
-- [ ] **Docs.** `docs/game.md`, Rules of play: describe the new cards, formations, claims and turn functions as built but not yet used by the match. `AGENTS.md`: the `game/` line lists `cards.ts`, `formations.ts` and `claims.ts`.
-- [ ] **Verify.** `npm run lint:fix`, `npm test`, `npm run build` pass; run `delta-review` on the files changed in this stage and re-run the game tests after any fix it applies.
+- [x] **Legal plays.** `legalPlays(game, seat)` in `src/game/rules.ts`: every card in the seat's hand on every unclaimed objective with an empty slot on the seat's side.
+- [x] **One turn.** `takeTurn(game, seat, move)` in `src/game/rules.ts`, returning `{game, claimed, victory}` and leaving its input untouched. It throws an `Error` for a card not in hand, a claimed or full objective, or a pass while a legal play exists. A play puts the card in the next empty slot and, when the side becomes complete and `firstComplete` is empty, records the seat. Then it claims every objective `canClaim` allows for the seat (the opponent counts as out of cards from their hand size and the deck size at that moment), then checks for a win. It draws one card only when there is no win, the move was a play and the deck is not empty, and keeps the hand sorted. It sets `lastMove`, including the claimed objectives and whether it was a pass.
+- [x] **Turn tests.** In `tests/game/rules.test.ts`: a card goes to the next slot; completion order is recorded once; several objectives are claimed in one turn; a pass still claims and does not draw; an empty deck means no draw and play goes on; a win stops the draw; each illegal move throws; the input state is not changed; the hand stays sorted after a draw.
+- [x] **Docs.** `docs/game.md`, Rules of play: describe the new cards, formations, claims and turn functions as built but not yet used by the match. `AGENTS.md`: the `game/` line lists `cards.ts`, `formations.ts` and `claims.ts`.
+- [x] **Verify.** `npm run lint:fix`, `npm test`, `npm run build` pass; run `delta-review` on the files changed in this stage and re-run the game tests after any fix it applies.
 
 ## Tests
 
@@ -94,12 +96,12 @@ When done, a whole game can be played through pure functions.
 
 ## Done when
 
-- [ ] A game can be dealt, played turn by turn and won using only `src/game/` functions.
-- [ ] Every rule in the spec's Formations, Claiming an objective and Winning sections has a passing test.
-- [ ] The worst-case claim proof time is recorded in this file.
-- [ ] `npm run lint`, `npm test` and `npm run build` pass.
-- [ ] `docs/game.md` and `AGENTS.md` describe the new modules.
-- [ ] The app behaves as before: no file outside `src/game/`, `tests/game/` and the two docs changed.
+- [x] A game can be dealt, played turn by turn and won using only `src/game/` functions.
+- [x] Every rule in the spec's Formations, Claiming an objective and Winning sections has a passing test.
+- [x] The worst-case claim proof time is recorded in this file.
+- [x] `npm run lint`, `npm test` and `npm run build` pass.
+- [x] `docs/game.md` and `AGENTS.md` describe the new modules.
+- [x] The app behaves as before: no file outside `src/game/`, `tests/game/` and the two docs changed.
 
 ## Go/no-go points
 
